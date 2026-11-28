@@ -1,0 +1,8 @@
+fleet_id: cold_storage_pilot
+members:
+  - profile_id: cold_storage
+    device_prefix: cold-unit
+    count: 1
+    metadata:
+      facility: warehouse-a
+      zone: chilled-1

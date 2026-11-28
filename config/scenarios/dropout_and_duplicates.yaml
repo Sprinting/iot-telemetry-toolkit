@@ -1,0 +1,31 @@
+scenario_id: dropout_and_duplicates
+seed: 99
+duration_seconds: 90.0
+time_scale: 1.0
+start_time_utc: "2026-01-01T00:00:00Z"
+faults:
+  - kind: duplicate_burst
+    channel: temperature
+    start_offset_seconds: 15.0
+    end_offset_seconds: 25.0
+    params:
+      duplicate_count: 3
+  - kind: drift
+    channel: humidity
+    start_offset_seconds: 20.0
+    end_offset_seconds: 60.0
+    params:
+      rate_per_second: 0.25
+  - kind: out_of_order
+    channel: temperature
+    start_offset_seconds: 40.0
+    end_offset_seconds: 50.0
+    params:
+      delay_seconds: 20.0
+  - kind: malformed_payload
+    channel: temperature
+    start_offset_seconds: 65.0
+    end_offset_seconds: 70.0
+    params:
+      corrupt_field: value
+      corrupt_value: sensor_err

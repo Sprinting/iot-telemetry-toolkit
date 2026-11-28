@@ -1,0 +1,15 @@
+scenario_id: cold_storage_excursion
+seed: 42
+duration_seconds: 120.0
+time_scale: 1.0
+start_time_utc: "2026-01-01T00:00:00Z"
+faults:
+  - kind: excursion
+    channel: temperature
+    start_offset_seconds: 25.0
+    end_offset_seconds: 75.0
+    params:
+      delta: 7.5
+  - kind: dropout
+    start_offset_seconds: 85.0
+    end_offset_seconds: 105.0
