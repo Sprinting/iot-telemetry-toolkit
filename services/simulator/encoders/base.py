@@ -11,4 +11,4 @@ class PayloadEncoder(Protocol):
 
 class CanonicalPayloadEncoder:
     def encode(self, reading: TelemetryReading) -> dict[str, Any]:
-        return reading.model_dump()
+        return reading.model_dump(mode="json")

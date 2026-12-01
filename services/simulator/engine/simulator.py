@@ -24,6 +24,9 @@ from telemetry_core.contracts.telemetry import (
 )
 
 _CANONICAL_FIELDS = frozenset(TelemetryReading.model_fields)
+_REQUIRED_CANONICAL_FIELDS = frozenset(
+    name for name, info in TelemetryReading.model_fields.items() if info.is_required()
+)
 
 
 class TelemetrySink(Protocol):
@@ -83,7 +86,7 @@ class SimulationEngine:
     def _encode_emission(self, emission: ScheduledEmission) -> ScheduledEmission:
         base_data = {k: v for k, v in emission.payload.items() if k in _CANONICAL_FIELDS}
         extra_data = {k: v for k, v in emission.payload.items() if k not in _CANONICAL_FIELDS}
-        if _CANONICAL_FIELDS.issubset(base_data):
+        if _REQUIRED_CANONICAL_FIELDS.issubset(base_data):
             faulted_reading = TelemetryReading.model_construct(**base_data)
             encoded_payload = dict(self._encoder.encode(faulted_reading))
             encoded_payload.update(extra_data)
@@ -228,13 +231,15 @@ class SimulationEngine:
                     sequence=tick.sequence,
                 ),
                 device_id=tick.device_id,
-                profile_id=tick.device.profile_id,
                 channel=tick.channel_name,
                 value=sampled_value,
                 unit=tick.channel.spec.unit,
                 timestamp=clock.timestamp_at(tick.elapsed_seconds),
-                sequence=tick.sequence,
-                metadata=dict(tick.device.metadata),
+                metadata={
+                    **tick.device.metadata,
+                    "profile_id": tick.device.profile_id,
+                    "sequence": tick.sequence,
+                },
             )
 
             emissions = [
@@ -243,7 +248,7 @@ class SimulationEngine:
                     device_id=tick.device_id,
                     channel=tick.channel_name,
                     sequence=tick.sequence,
-                    payload=reading.model_dump(),
+                    payload=reading.model_dump(mode="json"),
                 )
             ]
 
