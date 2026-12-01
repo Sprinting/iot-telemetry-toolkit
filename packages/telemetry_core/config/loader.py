@@ -2,40 +2,63 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from telemetry_core.config.models import DeviceProfile, FleetSpec, ScenarioSpec
 
 _CONFIG_SUFFIXES = (".yaml", ".yml", ".json")
+M = TypeVar("M", bound=BaseModel)
+
+
+class ConfigValidationError(ValueError):
+    def __init__(self, path: Path, errors: list[dict[str, Any]]) -> None:
+        self.path = path
+        self.errors = errors
+        details = "; ".join(
+            f"{'.'.join(str(part) for part in err.get('loc', ())) or '<root>'}: {err.get('msg', 'invalid value')}"
+            for err in errors
+        )
+        super().__init__(f"Invalid configuration in {path}: {details}")
 
 
 def load_structured_file(path: Path) -> dict[str, Any]:
     raw_text = path.read_text(encoding="utf-8")
     suffix = path.suffix.lower()
-    if suffix == ".json":
-        parsed = json.loads(raw_text)
-    elif suffix in {".yaml", ".yml"}:
-        parsed = yaml.safe_load(raw_text)
-    else:
-        raise ValueError(f"Unsupported config format: {path.suffix}")
+    try:
+        if suffix == ".json":
+            parsed = json.loads(raw_text)
+        elif suffix in {".yaml", ".yml"}:
+            parsed = yaml.safe_load(raw_text)
+        else:
+            raise ValueError(f"Unsupported config format in {path}: {path.suffix}")
+    except (json.JSONDecodeError, yaml.YAMLError) as exc:
+        raise ValueError(f"Failed to parse configuration file {path}: {exc}") from exc
     if not isinstance(parsed, dict):
         raise ValueError(f"Config root must be a mapping: {path}")
     return parsed
 
 
+def _load_model(path: Path, model_cls: type[M]) -> M:
+    data = load_structured_file(path)
+    try:
+        return model_cls(**data)
+    except ValidationError as exc:
+        raise ConfigValidationError(path, exc.errors()) from exc
+
+
 def load_device_profile(path: Path) -> DeviceProfile:
-    return DeviceProfile(**load_structured_file(path))
+    return _load_model(path, DeviceProfile)
 
 
 def load_fleet_spec(path: Path) -> FleetSpec:
-    return FleetSpec(**load_structured_file(path))
+    return _load_model(path, FleetSpec)
 
 
 def load_scenario_spec(path: Path) -> ScenarioSpec:
-    return ScenarioSpec(**load_structured_file(path))
+    return _load_model(path, ScenarioSpec)
 
 
 class ConfigCatalog(BaseModel):

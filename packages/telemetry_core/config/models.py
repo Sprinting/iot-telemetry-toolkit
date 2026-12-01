@@ -28,6 +28,7 @@ class ChannelSpec(BaseModel):
 
 
 class DeviceProfile(BaseModel):
+    version: str = Field(min_length=1)
     profile_id: str = Field(min_length=1)
     channels: list[ChannelSpec] = Field(min_length=1)
 
@@ -71,6 +72,7 @@ class FleetMemberSpec(BaseModel):
 
 
 class FleetSpec(BaseModel):
+    version: str = Field(min_length=1)
     fleet_id: str = Field(min_length=1)
     members: list[FleetMemberSpec] = Field(min_length=1)
 
@@ -101,6 +103,7 @@ class FaultSpec(BaseModel):
 
 
 class ScenarioSpec(BaseModel):
+    version: str = Field(min_length=1)
     scenario_id: str = Field(min_length=1)
     seed: int = 42
     duration_seconds: float = Field(default=120.0, gt=0.0)

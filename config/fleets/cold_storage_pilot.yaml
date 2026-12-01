@@ -1,3 +1,4 @@
+version: "1.0"
 fleet_id: cold_storage_pilot
 members:
   - profile_id: cold_storage

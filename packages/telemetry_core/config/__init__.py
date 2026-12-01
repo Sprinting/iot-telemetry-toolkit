@@ -1,5 +1,6 @@
 from telemetry_core.config.loader import (
     ConfigCatalog,
+    ConfigValidationError,
     load_device_profile,
     load_fleet_spec,
     load_scenario_spec,
@@ -18,6 +19,7 @@ from telemetry_core.config.models import (
 __all__ = [
     "ChannelSpec",
     "ConfigCatalog",
+    "ConfigValidationError",
     "DeviceProfile",
     "FaultSpec",
     "FleetMemberSpec",

@@ -1,3 +1,4 @@
+version: "1.0"
 profile_id: cold_storage
 channels:
   - name: temperature
