@@ -19,6 +19,8 @@ class SinkConfig(BaseModel):
     topic_template: str = Field(default="telemetry/{device_id}/{channel}", min_length=1)
     qos: Literal[0, 1, 2] = 1
     retain: bool = False
+    username: str | None = None
+    password: str | None = None
 
     @model_validator(mode="after")
     def validate_sink(self) -> SinkConfig:

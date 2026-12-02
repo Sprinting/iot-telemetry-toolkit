@@ -34,6 +34,8 @@ def default_sink_factory(config: SinkConfig) -> TelemetrySink:
             topic_template=config.topic_template,
             qos=config.qos,
             retain=config.retain,
+            username=config.username,
+            password=config.password,
         )
     return InMemorySink()
 

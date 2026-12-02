@@ -31,6 +31,7 @@ class MqttSink:
         self._keepalive = keepalive
         self._owns_client = client is None
         self._connected = client is not None
+        self._last_publish_info: Any = None
         if client is not None:
             self._client = client
         else:
@@ -55,8 +56,14 @@ class MqttSink:
         rc = getattr(info, "rc", 0)
         if rc != 0:
             raise RuntimeError(f"MQTT publish failed for topic '{topic}' with rc={rc}")
+        self._last_publish_info = info
 
     def close(self) -> None:
+        if self._last_publish_info is not None:
+            wait_fn = getattr(self._last_publish_info, "wait_for_publish", None)
+            if callable(wait_fn):
+                wait_fn(timeout=5.0)
+            self._last_publish_info = None
         if self._owns_client and self._connected:
             self._client.loop_stop()
             self._client.disconnect()
