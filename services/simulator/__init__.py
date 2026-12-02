@@ -6,6 +6,7 @@ from simulator.engine.simulator import InMemorySink, SimulationEngine, Telemetry
 from simulator.faults.base import CompiledFault, FaultInjector, FaultRegistry
 from simulator.faults.builtins import default_fault_registry
 from simulator.publishers.http import HttpSink
+from simulator.publishers.mqtt import MqttSink
 from simulator.signals.base import SignalGenerator, SignalRegistry
 from simulator.signals.builtins import default_signal_registry
 
@@ -16,6 +17,7 @@ __all__ = [
     "FaultRegistry",
     "HttpSink",
     "InMemorySink",
+    "MqttSink",
     "PayloadEncoder",
     "SignalGenerator",
     "SignalRegistry",

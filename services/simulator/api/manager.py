@@ -9,6 +9,7 @@ from typing import Callable
 from simulator.api.schemas import RunSnapshot, RunStatus, SinkConfig, StartRunRequest
 from simulator.engine.simulator import InMemorySink, SimulationEngine, TelemetrySink
 from simulator.publishers.http import HttpSink
+from simulator.publishers.mqtt import MqttSink
 from telemetry_core.config.loader import ConfigCatalog
 from telemetry_core.config.models import ScenarioSpec
 from telemetry_core.contracts.telemetry import ScheduledEmission
@@ -24,6 +25,15 @@ def default_sink_factory(config: SinkConfig) -> TelemetrySink:
             timeout_seconds=config.timeout_seconds,
             headers=config.headers or None,
             max_retries=config.max_retries,
+        )
+    if config.kind == "mqtt":
+        assert config.broker_host is not None
+        return MqttSink(
+            host=config.broker_host,
+            port=config.broker_port,
+            topic_template=config.topic_template,
+            qos=config.qos,
+            retain=config.retain,
         )
     return InMemorySink()
 
