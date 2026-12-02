@@ -1,0 +1,11 @@
+services:
+  simulator:
+    build:
+      context: .
+      dockerfile: services/simulator/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      TELEMETRY_CONFIG_ROOT: /app/config
+    volumes:
+      - ./config:/app/config:ro
