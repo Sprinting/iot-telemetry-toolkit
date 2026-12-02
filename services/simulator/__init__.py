@@ -5,6 +5,7 @@ from simulator.engine.rng import derive_child_rng
 from simulator.engine.simulator import InMemorySink, SimulationEngine, TelemetrySink
 from simulator.faults.base import CompiledFault, FaultInjector, FaultRegistry
 from simulator.faults.builtins import default_fault_registry
+from simulator.publishers.http import HttpSink
 from simulator.signals.base import SignalGenerator, SignalRegistry
 from simulator.signals.builtins import default_signal_registry
 
@@ -13,6 +14,7 @@ __all__ = [
     "CompiledFault",
     "FaultInjector",
     "FaultRegistry",
+    "HttpSink",
     "InMemorySink",
     "PayloadEncoder",
     "SignalGenerator",
