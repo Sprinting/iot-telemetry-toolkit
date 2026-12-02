@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import heapq
 import random
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterator, Protocol
@@ -138,6 +139,7 @@ class SimulationEngine:
         sink: TelemetrySink,
         run_id: str = "run-01",
         origin_utc: datetime | None = None,
+        stop_event: threading.Event | None = None,
     ) -> int:
         effective_origin = origin_utc or scenario.start_time_utc or datetime.now(timezone.utc)
         clock = VirtualClock(origin_utc=effective_origin, time_scale=scenario.time_scale)
@@ -148,7 +150,8 @@ class SimulationEngine:
             run_id=run_id,
             origin_utc=effective_origin,
         ):
-            clock.sleep_until(emission.emit_at_seconds)
+            if not clock.sleep_until(emission.emit_at_seconds, stop_event=stop_event):
+                break
             sink.emit(emission)
             count += 1
         return count
