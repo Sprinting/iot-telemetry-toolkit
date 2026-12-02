@@ -84,6 +84,7 @@ class TestDependencyInjectionPlugins(unittest.TestCase):
             _write_profile(
                 root,
                 DeviceProfile(
+                    version="1.0",
                     profile_id="proxy_sensor",
                     channels=[
                         ChannelSpec(
@@ -115,10 +116,12 @@ class TestDependencyInjectionPlugins(unittest.TestCase):
             )
 
             fleet = FleetSpec(
+                version="1.0",
                 fleet_id="proxy-fleet",
                 members=[FleetMemberSpec(profile_id="proxy_sensor", device_prefix="pump", count=1)],
             )
             scenario = ScenarioSpec(
+                version="1.0",
                 scenario_id="proxy-run",
                 seed=11,
                 duration_seconds=4.0,
@@ -175,6 +178,7 @@ class TestDependencyInjectionPlugins(unittest.TestCase):
             _write_profile(
                 root,
                 DeviceProfile(
+                    version="1.0",
                     profile_id="imu_node",
                     channels=[
                         ChannelSpec(
@@ -210,10 +214,12 @@ class TestDependencyInjectionPlugins(unittest.TestCase):
                 signal_registry=signals,
             )
             fleet = FleetSpec(
+                version="1.0",
                 fleet_id="imu-fleet",
                 members=[FleetMemberSpec(profile_id="imu_node", device_ids=["IMU-01"])],
             )
             scenario = ScenarioSpec(
+                version="1.0",
                 scenario_id="vec-run",
                 seed=3,
                 duration_seconds=2.0,

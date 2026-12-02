@@ -107,6 +107,7 @@ class TestSignalsAndFaults(unittest.TestCase):
             )
         with self.assertRaises(ValidationError):
             DeviceProfile(
+                version="1.0",
                 profile_id="dup_ch",
                 channels=[
                     ChannelSpec(name="temp", unit="degC", sampling_interval_seconds=1.0, signal=SignalSpec(kind="constant", params={"baseline": 1.0})),
@@ -119,6 +120,7 @@ class TestSignalsAndFaults(unittest.TestCase):
             FleetMemberSpec(profile_id="cold_storage", count=2, device_ids=["SN-1"])
         with self.assertRaises(ValidationError):
             FleetSpec(
+                version="1.0",
                 fleet_id="dup-fleet",
                 members=[
                     FleetMemberSpec(profile_id="cold_storage", device_prefix="unit", count=1),

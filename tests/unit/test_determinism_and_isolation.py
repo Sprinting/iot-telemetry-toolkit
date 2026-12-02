@@ -21,10 +21,12 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
         run_id: str,
     ) -> tuple[list, list]:
         single_fleet = FleetSpec(
+            version="1.0",
             fleet_id="single",
             members=[FleetMemberSpec(profile_id="cold_storage", device_prefix="cold-unit", count=1)],
         )
         double_fleet = FleetSpec(
+            version="1.0",
             fleet_id="double",
             members=[FleetMemberSpec(profile_id="cold_storage", device_prefix="cold-unit", count=2)],
         )
@@ -70,6 +72,7 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
         self._assert_single_vs_double_isolated(base_scenario, run_id="iso-base")
 
         prob_scenario = ScenarioSpec(
+            version="1.0",
             scenario_id="prob-spike",
             seed=17,
             duration_seconds=60.0,
@@ -115,6 +118,7 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
         )
 
         stuck_then_excursion = ScenarioSpec(
+            version="1.0",
             scenario_id="order-a",
             seed=42,
             duration_seconds=10.0,
@@ -122,6 +126,7 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
             faults=[stuck, excursion],
         )
         excursion_then_stuck = ScenarioSpec(
+            version="1.0",
             scenario_id="order-b",
             seed=42,
             duration_seconds=10.0,
@@ -143,10 +148,12 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
 
     def test_engine_dropout_duplicate_and_malformed_faults(self) -> None:
         fleet = FleetSpec(
+            version="1.0",
             fleet_id="oem-serials",
             members=[FleetMemberSpec(profile_id="cold_storage", device_ids=["SN-9001"])],
         )
         scenario = ScenarioSpec(
+            version="1.0",
             scenario_id="combined-faults",
             seed=99,
             duration_seconds=25.0,
@@ -203,6 +210,7 @@ class TestDeterminismAndEngineFaults(unittest.TestCase):
     def test_out_of_order_midstream_interleave_and_tail_flush(self) -> None:
         fleet = self.catalog.get_fleet("cold_storage_pilot")
         scenario = ScenarioSpec(
+            version="1.0",
             scenario_id="ooo-interleave",
             seed=7,
             duration_seconds=20.0,
