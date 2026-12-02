@@ -8,6 +8,7 @@ from telemetry_core.config.loader import (
 )
 from telemetry_core.config.models import (
     ChannelSpec,
+    ChannelValueType,
     DeviceProfile,
     FaultSpec,
     FleetMemberSpec,
@@ -18,6 +19,7 @@ from telemetry_core.config.models import (
 
 __all__ = [
     "ChannelSpec",
+    "ChannelValueType",
     "ConfigCatalog",
     "ConfigValidationError",
     "DeviceProfile",

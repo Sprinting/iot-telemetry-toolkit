@@ -1,0 +1,26 @@
+version: "1.0"
+profile_id: door_and_hvac
+channels:
+  - name: door_open
+    value_type: boolean
+    sampling_interval_seconds: 5.0
+    signal:
+      kind: boolean_state
+      params:
+        initial: false
+        toggle_every_seconds: 30.0
+  - name: compressor_mode
+    value_type: enum
+    sampling_interval_seconds: 10.0
+    allowed_values:
+      - idle
+      - cooling
+      - defrost
+    signal:
+      kind: enum_state
+      params:
+        values:
+          - idle
+          - cooling
+          - defrost
+        mode: cycle

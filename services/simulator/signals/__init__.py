@@ -1,7 +1,11 @@
 from simulator.signals.base import SignalFactory, SignalGenerator, SignalRegistry
 from simulator.signals.builtins import (
+    BooleanStateParams,
+    BooleanStateSignal,
     ConstantParams,
     ConstantSignal,
+    EnumStateParams,
+    EnumStateSignal,
     RandomWalkParams,
     RandomWalkSignal,
     SineParams,
@@ -10,8 +14,12 @@ from simulator.signals.builtins import (
 )
 
 __all__ = [
+    "BooleanStateParams",
+    "BooleanStateSignal",
     "ConstantParams",
     "ConstantSignal",
+    "EnumStateParams",
+    "EnumStateSignal",
     "RandomWalkParams",
     "RandomWalkSignal",
     "SignalFactory",

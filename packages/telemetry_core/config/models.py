@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
+
+ChannelValueType = Literal["numeric", "boolean", "enum"]
 
 
 class SignalSpec(BaseModel):
@@ -13,17 +15,42 @@ class SignalSpec(BaseModel):
 
 class ChannelSpec(BaseModel):
     name: str = Field(min_length=1)
-    unit: str = Field(min_length=1)
+    value_type: ChannelValueType = "numeric"
+    unit: str | None = Field(default=None, min_length=1)
     sampling_interval_seconds: float = Field(ge=0.001)
     valid_min: float | None = None
     valid_max: float | None = None
-    precision: int | None = Field(default=4, ge=0)
+    precision: int | None = Field(default=None, ge=0)
+    allowed_values: list[str] | None = None
     signal: SignalSpec
 
     @model_validator(mode="after")
-    def validate_bounds(self) -> ChannelSpec:
-        if self.valid_min is not None and self.valid_max is not None and self.valid_min >= self.valid_max:
-            raise ValueError("valid_min must be strictly less than valid_max")
+    def validate_channel(self) -> ChannelSpec:
+        if self.value_type == "numeric":
+            if self.allowed_values is not None:
+                raise ValueError("allowed_values is only valid for enum channels")
+            if self.valid_min is not None and self.valid_max is not None and self.valid_min >= self.valid_max:
+                raise ValueError("valid_min must be strictly less than valid_max")
+            if "precision" not in self.model_fields_set:
+                self.precision = 4
+            return self
+
+        if self.valid_min is not None or self.valid_max is not None:
+            raise ValueError("valid_min and valid_max are only valid for numeric channels")
+        if self.precision is not None:
+            raise ValueError("precision is only valid for numeric channels")
+
+        if self.value_type == "boolean":
+            if self.allowed_values is not None:
+                raise ValueError("allowed_values is only valid for enum channels")
+            return self
+
+        if not self.allowed_values:
+            raise ValueError("allowed_values must be non-empty for enum channels")
+        if any(not item for item in self.allowed_values):
+            raise ValueError("allowed_values entries must be non-empty")
+        if len(set(self.allowed_values)) != len(self.allowed_values):
+            raise ValueError("allowed_values must be unique")
         return self
 
 
