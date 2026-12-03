@@ -6,6 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 ChannelValueType = Literal["numeric", "boolean", "enum"]
+AlertSeverity = Literal["info", "warning", "critical"]
 
 
 class SignalSpec(BaseModel):
@@ -137,3 +138,76 @@ class ScenarioSpec(BaseModel):
     time_scale: float = Field(default=1.0, gt=0.0)
     start_time_utc: datetime | None = None
     faults: list[FaultSpec] = Field(default_factory=list)
+
+
+class UnitConversionRule(BaseModel):
+    from_unit: str = Field(min_length=1)
+    to_unit: str = Field(min_length=1)
+    scale: float
+    offset: float = 0.0
+
+
+class ChannelExtractionSpec(BaseModel):
+    channel: str = Field(min_length=1)
+    value_path: str = Field(min_length=1)
+    unit: str | None = Field(default=None, min_length=1)
+    unit_path: str | None = Field(default=None, min_length=1)
+
+
+class SourceMappingSpec(BaseModel):
+    version: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    transport: Literal["http", "mqtt", "replay"] = "http"
+    profile_id: str | None = Field(default=None, min_length=1)
+    device_id_path: str = Field(min_length=1)
+    timestamp_path: str = Field(min_length=1)
+    event_id_path: str | None = Field(default=None, min_length=1)
+    metadata_paths: dict[str, str] = Field(default_factory=dict)
+    channels: list[ChannelExtractionSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_unique_channels(self) -> SourceMappingSpec:
+        names = [item.channel for item in self.channels]
+        if len(set(names)) != len(names):
+            raise ValueError("mapped channel names within a source must be unique")
+        return self
+
+
+class ThresholdRuleSpec(BaseModel):
+    rule_id: str = Field(min_length=1)
+    channel: str = Field(min_length=1)
+    device_id: str | None = None
+    min_value: float | None = None
+    max_value: float | None = None
+    equals_value: bool | str | None = None
+    min_consecutive_breaches: int = Field(default=1, ge=1)
+    severity: AlertSeverity = "warning"
+
+    @model_validator(mode="after")
+    def validate_condition(self) -> ThresholdRuleSpec:
+        has_bounds = self.min_value is not None or self.max_value is not None
+        if not has_bounds and self.equals_value is None:
+            raise ValueError("threshold rule must define min_value, max_value, or equals_value")
+        if has_bounds and self.equals_value is not None:
+            raise ValueError("equals_value cannot be combined with numeric bounds")
+        if self.min_value is not None and self.max_value is not None and self.min_value >= self.max_value:
+            raise ValueError("min_value must be strictly less than max_value")
+        return self
+
+
+class StalenessRuleSpec(BaseModel):
+    channel: str = Field(min_length=1)
+    device_id: str | None = None
+    stale_after_seconds: float = Field(gt=0.0)
+    severity: AlertSeverity = "warning"
+
+
+class PolicySpec(BaseModel):
+    version: str = Field(min_length=1)
+    policy_id: str = Field(min_length=1)
+    max_future_skew_seconds: float = Field(default=300.0, ge=0.0)
+    late_arrival_threshold_seconds: float = Field(default=30.0, ge=0.0)
+    reject_out_of_range: bool = False
+    unit_conversions: list[UnitConversionRule] = Field(default_factory=list)
+    thresholds: list[ThresholdRuleSpec] = Field(default_factory=list)
+    staleness: list[StalenessRuleSpec] = Field(default_factory=list)

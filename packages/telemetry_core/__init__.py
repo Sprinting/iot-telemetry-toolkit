@@ -1,3 +1,12 @@
+from telemetry_core.contracts.outcomes import (
+    AlertEvent,
+    AlertRuleKind,
+    AlertState,
+    ChannelLiveness,
+    IngestionOutcome,
+    IngestStatus,
+    QualityFlag,
+)
 from telemetry_core.contracts.telemetry import (
     ScheduledEmission,
     TelemetryReading,
@@ -6,6 +15,13 @@ from telemetry_core.contracts.telemetry import (
 )
 
 __all__ = [
+    "AlertEvent",
+    "AlertRuleKind",
+    "AlertState",
+    "ChannelLiveness",
+    "IngestStatus",
+    "IngestionOutcome",
+    "QualityFlag",
     "ScheduledEmission",
     "TelemetryReading",
     "TickContext",

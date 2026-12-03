@@ -1,0 +1,32 @@
+version: "1.0"
+policy_id: cold_storage_policy
+max_future_skew_seconds: 300.0
+late_arrival_threshold_seconds: 15.0
+reject_out_of_range: false
+unit_conversions:
+  - from_unit: degF
+    to_unit: degC
+    scale: 0.5555555555555556
+    offset: -17.77777777777778
+  - from_unit: "%"
+    to_unit: pct_rh
+    scale: 1.0
+    offset: 0.0
+thresholds:
+  - rule_id: temp_high
+    channel: temperature
+    max_value: 8.0
+    min_consecutive_breaches: 3
+    severity: critical
+  - rule_id: door_stuck_open
+    channel: door_open
+    equals_value: true
+    min_consecutive_breaches: 4
+    severity: warning
+staleness:
+  - channel: temperature
+    stale_after_seconds: 15.0
+    severity: critical
+  - channel: humidity
+    stale_after_seconds: 15.0
+    severity: warning

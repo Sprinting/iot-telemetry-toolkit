@@ -7,7 +7,13 @@ from typing import Any, TypeVar
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from telemetry_core.config.models import DeviceProfile, FleetSpec, ScenarioSpec
+from telemetry_core.config.models import (
+    DeviceProfile,
+    FleetSpec,
+    PolicySpec,
+    ScenarioSpec,
+    SourceMappingSpec,
+)
 
 _CONFIG_SUFFIXES = (".yaml", ".yml", ".json")
 M = TypeVar("M", bound=BaseModel)
@@ -61,6 +67,14 @@ def load_scenario_spec(path: Path) -> ScenarioSpec:
     return _load_model(path, ScenarioSpec)
 
 
+def load_source_spec(path: Path) -> SourceMappingSpec:
+    return _load_model(path, SourceMappingSpec)
+
+
+def load_policy_spec(path: Path) -> PolicySpec:
+    return _load_model(path, PolicySpec)
+
+
 class ConfigCatalog(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -96,6 +110,12 @@ class ConfigCatalog(BaseModel):
     def get_scenario(self, scenario_id: str) -> ScenarioSpec:
         return load_scenario_spec(self._resolve_file("scenarios", scenario_id))
 
+    def get_source(self, source_id: str) -> SourceMappingSpec:
+        return load_source_spec(self._resolve_file("sources", source_id))
+
+    def get_policy(self, policy_id: str) -> PolicySpec:
+        return load_policy_spec(self._resolve_file("policies", policy_id))
+
     def list_profiles(self) -> list[str]:
         return self._list_identifiers("profiles")
 
@@ -104,3 +124,9 @@ class ConfigCatalog(BaseModel):
 
     def list_scenarios(self) -> list[str]:
         return self._list_identifiers("scenarios")
+
+    def list_sources(self) -> list[str]:
+        return self._list_identifiers("sources")
+
+    def list_policies(self) -> list[str]:
+        return self._list_identifiers("policies")
