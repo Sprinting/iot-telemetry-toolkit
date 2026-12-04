@@ -16,8 +16,10 @@ class IngestionOutcome(BaseModel):
     device_id: str | None = None
     channel: str | None = None
     status: IngestStatus
-    value: Any = None
-    unit: str | None = None
+    original_value: Any = None
+    original_unit: str | None = None
+    normalized_value: Any = None
+    normalized_unit: str | None = None
     event_timestamp: datetime | None = None
     received_at: datetime
     retained: bool = False

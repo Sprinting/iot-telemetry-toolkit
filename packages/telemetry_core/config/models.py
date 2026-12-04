@@ -147,6 +147,11 @@ class UnitConversionRule(BaseModel):
     offset: float = 0.0
 
 
+class UnitRegistryConfig(BaseModel):
+    version: str = Field(min_length=1)
+    conversions: list[UnitConversionRule] = Field(default_factory=list)
+
+
 class ChannelExtractionSpec(BaseModel):
     channel: str = Field(min_length=1)
     value_path: str = Field(min_length=1)
@@ -208,6 +213,6 @@ class PolicySpec(BaseModel):
     max_future_skew_seconds: float = Field(default=300.0, ge=0.0)
     late_arrival_threshold_seconds: float = Field(default=30.0, ge=0.0)
     reject_out_of_range: bool = False
-    unit_conversions: list[UnitConversionRule] = Field(default_factory=list)
+    unit_registry_id: str | None = Field(default="units", min_length=1)
     thresholds: list[ThresholdRuleSpec] = Field(default_factory=list)
     staleness: list[StalenessRuleSpec] = Field(default_factory=list)

@@ -3,15 +3,7 @@ policy_id: cold_storage_policy
 max_future_skew_seconds: 300.0
 late_arrival_threshold_seconds: 15.0
 reject_out_of_range: false
-unit_conversions:
-  - from_unit: degF
-    to_unit: degC
-    scale: 0.5555555555555556
-    offset: -17.77777777777778
-  - from_unit: "%"
-    to_unit: pct_rh
-    scale: 1.0
-    offset: 0.0
+unit_registry_id: units
 thresholds:
   - rule_id: temp_high
     channel: temperature

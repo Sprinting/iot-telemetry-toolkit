@@ -1,0 +1,26 @@
+version: "1.0"
+conversions:
+  - from_unit: degF
+    to_unit: degC
+    scale: 0.5555555555555556
+    offset: -17.77777777777778
+  - from_unit: K
+    to_unit: degC
+    scale: 1.0
+    offset: -273.15
+  - from_unit: kPa
+    to_unit: bar
+    scale: 0.01
+    offset: 0.0
+  - from_unit: psi
+    to_unit: bar
+    scale: 0.0689475729
+    offset: 0.0
+  - from_unit: mV
+    to_unit: V
+    scale: 0.001
+    offset: 0.0
+  - from_unit: "%"
+    to_unit: pct_rh
+    scale: 1.0
+    offset: 0.0

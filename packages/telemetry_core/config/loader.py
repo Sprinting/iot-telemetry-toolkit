@@ -13,6 +13,7 @@ from telemetry_core.config.models import (
     PolicySpec,
     ScenarioSpec,
     SourceMappingSpec,
+    UnitRegistryConfig,
 )
 
 _CONFIG_SUFFIXES = (".yaml", ".yml", ".json")
@@ -75,6 +76,10 @@ def load_policy_spec(path: Path) -> PolicySpec:
     return _load_model(path, PolicySpec)
 
 
+def load_unit_registry(path: Path) -> UnitRegistryConfig:
+    return _load_model(path, UnitRegistryConfig)
+
+
 class ConfigCatalog(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -115,6 +120,9 @@ class ConfigCatalog(BaseModel):
 
     def get_policy(self, policy_id: str) -> PolicySpec:
         return load_policy_spec(self._resolve_file("policies", policy_id))
+
+    def get_unit_registry(self, registry_id: str = "units") -> UnitRegistryConfig:
+        return load_unit_registry(self._resolve_file("policies", registry_id))
 
     def list_profiles(self) -> list[str]:
         return self._list_identifiers("profiles")

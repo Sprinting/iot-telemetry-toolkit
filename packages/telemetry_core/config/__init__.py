@@ -7,6 +7,7 @@ from telemetry_core.config.loader import (
     load_scenario_spec,
     load_source_spec,
     load_structured_file,
+    load_unit_registry,
 )
 from telemetry_core.config.models import (
     AlertSeverity,
@@ -24,6 +25,7 @@ from telemetry_core.config.models import (
     StalenessRuleSpec,
     ThresholdRuleSpec,
     UnitConversionRule,
+    UnitRegistryConfig,
 )
 
 __all__ = [
@@ -44,10 +46,12 @@ __all__ = [
     "StalenessRuleSpec",
     "ThresholdRuleSpec",
     "UnitConversionRule",
+    "UnitRegistryConfig",
     "load_device_profile",
     "load_fleet_spec",
     "load_policy_spec",
     "load_scenario_spec",
     "load_source_spec",
     "load_structured_file",
+    "load_unit_registry",
 ]

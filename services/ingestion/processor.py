@@ -10,6 +10,7 @@ from telemetry_core.config.models import PolicySpec
 from telemetry_core.contracts.outcomes import AlertEvent, ChannelLiveness, IngestionOutcome
 from telemetry_core.mapping.mapper import PayloadMapper
 from telemetry_core.pipeline.processor import TelemetryValidator
+from telemetry_core.pipeline.units import CompiledUnitConverter
 from telemetry_core.rules.evaluator import RulesEvaluator
 
 
@@ -28,9 +29,11 @@ class IngestionProcessor:
         self._mapper = PayloadMapper()
         profiles = {pid: catalog.get_profile(pid) for pid in catalog.list_profiles()}
         self._sources = {sid: catalog.get_source(sid) for sid in catalog.list_sources()}
+        units = catalog.get_unit_registry(policy.unit_registry_id) if policy.unit_registry_id else None
         self._validator = TelemetryValidator(
             profiles=profiles,
             policy=policy,
+            unit_converter=CompiledUnitConverter(units),
             device_profiles=device_profiles,
         )
         self._rules = RulesEvaluator(policy=policy)

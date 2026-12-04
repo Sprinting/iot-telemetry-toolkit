@@ -66,7 +66,7 @@ class RulesEvaluator:
                 continue
             rkey = (rule.rule_id, outcome.device_id, outcome.channel)
             st = self._counters.setdefault(rkey, _CounterState())
-            if _check_threshold(rule, outcome.value):
+            if _check_threshold(rule, outcome.normalized_value):
                 st.consecutive += 1
                 if st.active_alert_id is None and st.consecutive >= rule.min_consecutive_breaches:
                     aid = hashlib.sha256(f"{rkey}:{event_ts.isoformat()}".encode("utf-8")).hexdigest()[:16]
@@ -82,7 +82,7 @@ class RulesEvaluator:
                             state="active",
                             severity=rule.severity,
                             triggered_at=event_ts,
-                            value=outcome.value,
+                            value=outcome.normalized_value,
                             message=f"threshold '{rule.rule_id}' breached",
                         )
                     )
@@ -99,7 +99,7 @@ class RulesEvaluator:
                             severity=rule.severity,
                             triggered_at=st.triggered_at,
                             resolved_at=event_ts,
-                            value=outcome.value,
+                            value=outcome.normalized_value,
                             message=f"threshold '{rule.rule_id}' recovered",
                         )
                     )
