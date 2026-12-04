@@ -16,4 +16,4 @@ dependencies = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["packages/telemetry_core", "services/simulator"]
+packages = ["packages/telemetry_core", "services/simulator", "services/ingestion"]
