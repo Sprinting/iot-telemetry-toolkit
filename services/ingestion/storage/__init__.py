@@ -1,3 +1,3 @@
-from ingestion.storage.memory import InMemoryTelemetryStore
+from ingestion.storage.sqlite import SqliteTelemetryStore
 
-__all__ = ["InMemoryTelemetryStore"]
+__all__ = ["SqliteTelemetryStore"]

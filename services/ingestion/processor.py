@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
-from ingestion.storage.memory import InMemoryTelemetryStore
+from ingestion.storage.sqlite import SqliteTelemetryStore
 from telemetry_core.config.loader import ConfigCatalog
-from telemetry_core.config.models import PolicySpec
+from telemetry_core.config.models import DeviceProfile, PolicySpec, SourceMappingSpec, UnitRegistryConfig
 from telemetry_core.contracts.outcomes import AlertEvent, ChannelLiveness, IngestionOutcome
 from telemetry_core.mapping.mapper import PayloadMapper
 from telemetry_core.pipeline.processor import TelemetryValidator
@@ -19,27 +20,72 @@ class IngestionProcessor:
         self,
         catalog: ConfigCatalog,
         policy: PolicySpec,
-        store: InMemoryTelemetryStore | None = None,
+        store: SqliteTelemetryStore | None = None,
+        unit_registry: UnitRegistryConfig | None = None,
         device_profiles: dict[str, str] | None = None,
     ) -> None:
         self._catalog = catalog
         self._policy = policy
-        self._store = store or InMemoryTelemetryStore()
+        self._store = store or SqliteTelemetryStore(":memory:")
         self._lock = threading.Lock()
         self._mapper = PayloadMapper()
-        profiles = {pid: catalog.get_profile(pid) for pid in catalog.list_profiles()}
-        self._sources = {sid: catalog.get_source(sid) for sid in catalog.list_sources()}
-        units = catalog.get_unit_registry(policy.unit_registry_id) if policy.unit_registry_id else None
+
+        profiles: dict[str, DeviceProfile] = {
+            profile_id: catalog.get_profile(profile_id)
+            for profile_id in catalog.list_profiles()
+        }
+        resolved_units = unit_registry
+        if resolved_units is None and policy.unit_registry_id is not None:
+            try:
+                resolved_units = catalog.get_unit_registry(policy.unit_registry_id)
+            except FileNotFoundError:
+                resolved_units = None
+
+        self._sources: dict[str, SourceMappingSpec] = {
+            source_id: catalog.get_source(source_id)
+            for source_id in catalog.list_sources()
+        }
+        unit_converter = CompiledUnitConverter(resolved_units)
         self._validator = TelemetryValidator(
             profiles=profiles,
             policy=policy,
-            unit_converter=CompiledUnitConverter(units),
+            unit_converter=unit_converter,
             device_profiles=device_profiles,
         )
-        self._rules = RulesEvaluator(policy=policy)
+        liveness_states, stale_alerts = self._store.load_liveness_states()
+        breach_states = self._store.load_breach_states()
+        self._rules = RulesEvaluator(
+            policy=policy,
+            breach_states=breach_states,
+            liveness_states=liveness_states,
+            stale_alert_ids=stale_alerts,
+        )
+
+    @classmethod
+    def from_catalog(
+        cls,
+        config_root: Path,
+        policy_id: str,
+        db_path: str | Path = ":memory:",
+        fleet_id: str | None = None,
+    ) -> IngestionProcessor:
+        catalog = ConfigCatalog(config_root=config_root)
+        policy = catalog.get_policy(policy_id)
+        device_profiles: dict[str, str] = {}
+        if fleet_id is not None:
+            fleet = catalog.get_fleet(fleet_id)
+            for member in fleet.members:
+                for dev_id in member.resolve_device_ids():
+                    device_profiles[dev_id] = member.profile_id
+        return cls(
+            catalog=catalog,
+            policy=policy,
+            store=SqliteTelemetryStore(db_path),
+            device_profiles=device_profiles,
+        )
 
     @property
-    def store(self) -> InMemoryTelemetryStore:
+    def store(self) -> SqliteTelemetryStore:
         return self._store
 
     def process(
@@ -51,26 +97,56 @@ class IngestionProcessor:
     ) -> list[IngestionOutcome]:
         rx_time = received_at or datetime.now(timezone.utc)
         source = self._sources.get(source_id) if source_id is not None else None
-        mapped = self._mapper.map_payload(raw_payload, source=source)
+        if source_id is not None and source is None:
+            outcome = IngestionOutcome(
+                status="rejected",
+                received_at=rx_time if rx_time.tzinfo else rx_time.replace(tzinfo=timezone.utc),
+                retained=retained,
+                rejection_reason=f"unknown source_id '{source_id}'",
+            )
+            self._store.record_outcome(outcome)
+            return [outcome]
+
+        mapped_events = self._mapper.map_payload(raw_payload, source=source)
         outcomes: list[IngestionOutcome] = []
+
         with self._lock:
-            for item in mapped:
-                eid = item.get("event_id")
-                existing = self._store.get_fingerprint(eid) if isinstance(eid, str) and eid else None
+            for raw_event in mapped_events:
+                raw_event_id = raw_event.get("event_id")
+                existing_fp = (
+                    self._store.get_fingerprint(raw_event_id)
+                    if isinstance(raw_event_id, str) and raw_event_id
+                    else None
+                )
                 outcome = self._validator.validate(
-                    raw_event=item,
+                    raw_event=raw_event,
                     received_at=rx_time,
                     retained=retained,
-                    existing_fingerprint=existing,
+                    existing_fingerprint=existing_fp,
                 )
                 self._store.record_outcome(outcome)
                 liveness, alerts = self._rules.evaluate_outcome(outcome)
                 if liveness is not None:
-                    self._store.upsert_liveness(liveness)
+                    key = (liveness.device_id, liveness.channel)
+                    self._store.upsert_liveness(liveness, self._rules.stale_alert_ids.get(key))
                 for alert in alerts:
                     self._store.record_alert(alert)
+                if self._rules.breach_states:
+                    self._store.save_breach_states(self._rules.breach_states)
                 outcomes.append(outcome)
+
         return outcomes
+
+    def check_staleness(self, now: datetime | None = None) -> list[AlertEvent]:
+        check_time = now or datetime.now(timezone.utc)
+        with self._lock:
+            updated_liveness, alerts = self._rules.check_staleness(check_time)
+            for liveness in updated_liveness:
+                key = (liveness.device_id, liveness.channel)
+                self._store.upsert_liveness(liveness, self._rules.stale_alert_ids.get(key))
+            for alert in alerts:
+                self._store.record_alert(alert)
+            return alerts
 
     def get_liveness(self, device_id: str | None = None) -> list[ChannelLiveness]:
         return self._store.query_liveness(device_id=device_id)
