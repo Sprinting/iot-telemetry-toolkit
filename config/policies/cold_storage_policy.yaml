@@ -8,12 +8,12 @@ thresholds:
   - rule_id: temp_high
     channel: temperature
     max_value: 8.0
-    min_consecutive_breaches: 3
+    sustained_seconds: 15.0
     severity: critical
   - rule_id: door_stuck_open
     channel: door_open
     equals_value: true
-    min_consecutive_breaches: 4
+    sustained_seconds: 20.0
     severity: warning
 staleness:
   - channel: temperature

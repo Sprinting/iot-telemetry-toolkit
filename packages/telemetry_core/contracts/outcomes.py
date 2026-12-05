@@ -32,7 +32,9 @@ class IngestionOutcome(BaseModel):
 class ChannelLiveness(BaseModel):
     device_id: str
     channel: str
-    last_seen_at: datetime | None = None
+    last_event_time: datetime | None = None
+    last_receipt_time: datetime | None = None
+    last_valid_reading_time: datetime | None = None
     is_stale: bool = False
     stale_since: datetime | None = None
 

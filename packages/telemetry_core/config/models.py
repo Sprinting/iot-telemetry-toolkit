@@ -185,7 +185,7 @@ class ThresholdRuleSpec(BaseModel):
     min_value: float | None = None
     max_value: float | None = None
     equals_value: bool | str | None = None
-    min_consecutive_breaches: int = Field(default=1, ge=1)
+    sustained_seconds: float = Field(default=0.0, ge=0.0)
     severity: AlertSeverity = "warning"
 
     @model_validator(mode="after")
