@@ -159,3 +159,17 @@ class IngestionProcessor:
 
     def close(self) -> None:
         self._store.close()
+
+    def list_readings(
+        self,
+        device_id: str | None = None,
+        channel: str | None = None,
+        limit: int = 100,
+    ) -> list[IngestionOutcome]:
+        return self.store.list_readings(device_id=device_id, channel=channel, limit=limit)
+
+    def list_device_status(self) -> list[DeviceLivenessRecord]:
+        return self.store.list_device_status()
+
+    def list_alerts(self, device_id: str | None = None, limit: int = 100) -> list[AlertEvent]:
+        return self.store.list_alerts(device_id=device_id, limit=limit)
