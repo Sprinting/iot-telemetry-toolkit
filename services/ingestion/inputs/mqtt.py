@@ -1,94 +1,126 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 import paho.mqtt.client as mqtt
 
 from ingestion.api.broker import EventBroker
-from ingestion.processor import IngestionProcessor, ProcessResult
-from telemetry_core.config.loader import ConfigCatalog
-from telemetry_core.config.models import SourceMappingSpec
+from ingestion.clock import IngestionClock, SystemClock
+from ingestion.processor import IngestionProcessor
+from telemetry_core.contracts.outcomes import IngestionOutcome
 
 
 class MqttTelemetrySubscriber:
     def __init__(
         self,
         processor: IngestionProcessor,
-        catalog: ConfigCatalog,
-        broker: EventBroker | None = None,
         host: str = "localhost",
         port: int = 1883,
         default_topic: str = "telemetry/#",
+        default_qos: int = 1,
         username: str | None = None,
         password: str | None = None,
-        client_factory: Any = None,
+        keepalive: int = 60,
+        client: Any | None = None,
+        broker: EventBroker | None = None,
+        clock: IngestionClock | None = None,
     ) -> None:
-        self.processor = processor
-        self.catalog = catalog
-        self.broker = broker
-        self.host = host
-        self.port = port
-        self.default_topic = default_topic
-        self.username = username
-        self.password = password
-        self._client_factory = client_factory or mqtt.Client
-        self._client: Any = None
-        self._topic_sources: list[tuple[str, SourceMappingSpec]] = [
-            (source.mqtt_topic, source)
-            for source in self.catalog.sources.values()
-            if source.mqtt_topic
+        self._processor = processor
+        self._broker = broker
+        self._clock = clock or SystemClock()
+        self._host = host
+        self._port = port
+        self._default_topic = default_topic
+        self._default_qos = default_qos
+        self._keepalive = keepalive
+        self._owns_client = client is None
+        self._started = False
+        self._topic_sources: list[tuple[str, int, str]] = [
+            (spec.mqtt_topic, spec.qos, spec.source_id)
+            for spec in processor.sources.values()
+            if spec.transport == "mqtt" and spec.mqtt_topic is not None
         ]
+        if client is not None:
+            self._client = client
+        else:
+            self._client = mqtt.Client(callback_api_version=mqtt.CallbackAPIVersion.VERSION2)
+            if username is not None:
+                self._client.username_pw_set(username, password)
+        self._client.on_connect = self._on_connect
+        self._client.on_message = self._on_message
 
-    def _resolve_source_id(self, topic: str) -> str | None:
-        for pattern, spec in self._topic_sources:
-            if mqtt.topic_matches_sub(pattern, topic):
-                return spec.id
+    def _subscriptions(self) -> list[tuple[str, int]]:
+        subs: list[tuple[str, int]] = [(self._default_topic, self._default_qos)]
+        seen = {self._default_topic}
+        for topic_filter, qos, _ in self._topic_sources:
+            if topic_filter not in seen:
+                subs.append((topic_filter, qos))
+                seen.add(topic_filter)
+        return subs
+
+    def resolve_source_id(self, topic: str) -> str | None:
+        for topic_filter, _, source_id in self._topic_sources:
+            if mqtt.topic_matches_sub(topic_filter, topic):
+                return source_id
         return None
 
-    def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> ProcessResult:
-        raw_text = payload.decode("utf-8", errors="replace")
+    def _on_connect(
+        self,
+        client: Any,
+        _userdata: Any,
+        _flags: Any,
+        reason_code: Any,
+        _properties: Any = None,
+    ) -> None:
+        if reason_code == 0 or getattr(reason_code, "is_failure", False) is False:
+            for topic_filter, qos in self._subscriptions():
+                client.subscribe(topic_filter, qos=qos)
+
+    def _on_message(self, _client: Any, _userdata: Any, message: Any) -> None:
+        self.handle_message(
+            topic=str(getattr(message, "topic", "")),
+            payload=getattr(message, "payload", b""),
+            retain=bool(getattr(message, "retain", False)),
+        )
+
+    def handle_message(
+        self,
+        topic: str,
+        payload: bytes | str,
+        retain: bool = False,
+    ) -> list[IngestionOutcome]:
+        raw_text = payload.decode("utf-8", errors="replace") if isinstance(payload, (bytes, bytearray)) else payload
         try:
             decoded: Any = json.loads(raw_text)
         except json.JSONDecodeError:
             decoded = raw_text
-        result = self.processor.process_with_alerts(
+        source_id = self.resolve_source_id(topic)
+        result = self._processor.process_with_alerts(
             raw_payload=decoded,
-            source_id=self._resolve_source_id(topic),
-            received_at=datetime.now(timezone.utc),
-            retained=retained,
+            source_id=source_id,
+            received_at=self._clock.now(),
+            retained=retain,
         )
-        if self.broker is not None:
+        if self._broker is not None:
             for outcome in result.outcomes:
-                self.broker.publish("telemetry", outcome.model_dump(mode="json"))
+                self._broker.publish("telemetry", outcome.model_dump(mode="json"))
             for alert in result.alerts:
-                self.broker.publish("alert", alert.model_dump(mode="json"))
-        return result
-
-    def _on_connect(self, client: Any, userdata: Any, flags: Any, rc: Any, properties: Any = None) -> None:
-        subscribed: set[str] = set()
-        for pattern, spec in self._topic_sources:
-            client.subscribe(pattern, qos=spec.qos)
-            subscribed.add(pattern)
-        if self.default_topic and self.default_topic not in subscribed:
-            client.subscribe(self.default_topic, qos=0)
-
-    def _on_message(self, client: Any, userdata: Any, msg: Any) -> None:
-        self.handle_message(topic=msg.topic, payload=msg.payload, retained=bool(getattr(msg, "retain", False)))
+                self._broker.publish("alert", alert.model_dump(mode="json"))
+        return result.outcomes
 
     def start(self) -> None:
-        client = self._client_factory()
-        if self.username:
-            client.username_pw_set(self.username, self.password)
-        client.on_connect = self._on_connect
-        client.on_message = self._on_message
-        client.connect(self.host, self.port, keepalive=60)
-        client.loop_start()
-        self._client = client
+        if self._started:
+            return
+        if self._owns_client:
+            self._client.connect(self._host, self._port, keepalive=self._keepalive)
+            self._client.loop_start()
+        self._started = True
 
     def stop(self) -> None:
-        if self._client is not None:
+        if not self._started:
+            return
+        if self._owns_client:
             self._client.loop_stop()
             self._client.disconnect()
-            self._client = None
+        self._started = False

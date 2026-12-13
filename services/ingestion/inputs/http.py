@@ -1,20 +1,22 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Body, Query, status
 
 from ingestion.api.broker import EventBroker
 from ingestion.api.schemas import IngestResponse
+from ingestion.clock import IngestionClock, SystemClock
 from ingestion.processor import IngestionProcessor
 
 
 def create_http_input_router(
     processor: IngestionProcessor,
     broker: EventBroker | None = None,
+    clock: IngestionClock | None = None,
 ) -> APIRouter:
     router = APIRouter()
+    active_clock = clock or SystemClock()
 
     @router.post("/v1/telemetry", response_model=IngestResponse, status_code=status.HTTP_202_ACCEPTED)
     def ingest_telemetry(
@@ -24,7 +26,7 @@ def create_http_input_router(
         result = processor.process_with_alerts(
             raw_payload=payload,
             source_id=source_id,
-            received_at=datetime.now(timezone.utc),
+            received_at=active_clock.now(),
         )
         if broker is not None:
             for outcome in result.outcomes:
