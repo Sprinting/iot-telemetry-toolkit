@@ -51,7 +51,7 @@ class PayloadMapper:
             else _MISSING
         )
 
-        metadata: dict[str, Any] = {"source_id": source.source_id}
+        metadata: dict[str, Any] = {}
         if source.profile_id is not None:
             metadata["profile_id"] = source.profile_id
         for target_key, source_path in source.metadata_paths.items():

@@ -13,6 +13,7 @@ AlertRuleKind = Literal["threshold", "staleness"]
 
 class IngestionOutcome(BaseModel):
     event_id: str | None = None
+    source_id: str | None = None
     device_id: str | None = None
     channel: str | None = None
     status: IngestStatus

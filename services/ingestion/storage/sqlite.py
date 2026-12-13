@@ -87,7 +87,13 @@ _MIGRATIONS: list[tuple[int, str]] = [
             PRIMARY KEY (rule_id, device_id, channel)
         );
         """,
-    )
+    ),
+    (
+        2,
+        """
+        ALTER TABLE telemetry_events ADD COLUMN source_id TEXT;
+        """,
+    ),
 ]
 
 
@@ -154,14 +160,15 @@ class SqliteTelemetryStore:
             self._conn.execute(
                 """
                 INSERT INTO telemetry_events (
-                    event_id, device_id, channel, status,
+                    event_id, source_id, device_id, channel, status,
                     original_value, original_unit, normalized_value, normalized_unit,
                     event_timestamp, received_at, retained,
                     quality_flags, rejection_reason, fingerprint, metadata
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     outcome.event_id,
+                    outcome.source_id,
                     outcome.device_id,
                     outcome.channel,
                     outcome.status,
@@ -338,6 +345,7 @@ class SqliteTelemetryStore:
         return [
             IngestionOutcome(
                 event_id=row["event_id"],
+                source_id=row["source_id"],
                 device_id=row["device_id"],
                 channel=row["channel"],
                 status=row["status"],

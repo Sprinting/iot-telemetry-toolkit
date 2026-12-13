@@ -26,6 +26,7 @@ def payload_fingerprint(reading: TelemetryReading) -> str:
             "value": reading.value,
             "unit": reading.unit,
             "timestamp": reading.timestamp.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "metadata": reading.metadata,
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -69,6 +70,7 @@ class TelemetryValidator:
         received_at: datetime,
         retained: bool = False,
         existing_fingerprint: str | None = None,
+        source_id: str | None = None,
     ) -> IngestionOutcome:
         rx_utc = (
             received_at.replace(tzinfo=timezone.utc)
@@ -77,6 +79,7 @@ class TelemetryValidator:
         )
         if "_raw_error" in raw_event:
             return IngestionOutcome(
+                source_id=source_id,
                 device_id=raw_event.get("device_id"),
                 status="rejected",
                 received_at=rx_utc,
@@ -91,6 +94,7 @@ class TelemetryValidator:
             loc = ".".join(str(part) for part in first.get("loc", ()))
             reason = f"invalid {loc}: {first.get('msg', 'validation failed')}" if loc else str(exc)
             return IngestionOutcome(
+                source_id=source_id,
                 event_id=raw_event.get("event_id") if isinstance(raw_event.get("event_id"), str) else None,
                 device_id=raw_event.get("device_id") if isinstance(raw_event.get("device_id"), str) else None,
                 channel=raw_event.get("channel") if isinstance(raw_event.get("channel"), str) else None,
@@ -104,6 +108,7 @@ class TelemetryValidator:
 
         if not reading.event_id or not reading.device_id or not reading.channel:
             return IngestionOutcome(
+                source_id=source_id,
                 event_id=reading.event_id or None,
                 device_id=reading.device_id or None,
                 channel=reading.channel or None,
@@ -121,6 +126,7 @@ class TelemetryValidator:
         if existing_fingerprint is not None:
             if existing_fingerprint == fingerprint:
                 return IngestionOutcome(
+                source_id=source_id,
                     event_id=reading.event_id,
                     device_id=reading.device_id,
                     channel=reading.channel,
@@ -134,6 +140,7 @@ class TelemetryValidator:
                     metadata=dict(reading.metadata),
                 )
             return IngestionOutcome(
+                source_id=source_id,
                 event_id=reading.event_id,
                 device_id=reading.device_id,
                 channel=reading.channel,
@@ -151,6 +158,7 @@ class TelemetryValidator:
         skew_seconds = (reading.timestamp - rx_utc).total_seconds()
         if skew_seconds > self._policy.max_future_skew_seconds:
             return IngestionOutcome(
+                source_id=source_id,
                 event_id=reading.event_id,
                 device_id=reading.device_id,
                 channel=reading.channel,
@@ -173,6 +181,7 @@ class TelemetryValidator:
                 else f"unknown device/channel '{reading.device_id}/{reading.channel}'"
             )
             return IngestionOutcome(
+                source_id=source_id,
                 event_id=reading.event_id,
                 device_id=reading.device_id,
                 channel=reading.channel,
@@ -194,6 +203,7 @@ class TelemetryValidator:
         if channel_spec.value_type == "numeric":
             if not _is_numeric(reading.value):
                 return IngestionOutcome(
+                source_id=source_id,
                     event_id=reading.event_id,
                     device_id=reading.device_id,
                     channel=reading.channel,
@@ -215,6 +225,7 @@ class TelemetryValidator:
                 )
             except UnitConversionError as exc:
                 return IngestionOutcome(
+                source_id=source_id,
                     event_id=reading.event_id,
                     device_id=reading.device_id,
                     channel=reading.channel,
@@ -239,6 +250,7 @@ class TelemetryValidator:
             if out_low or out_high:
                 if self._policy.reject_out_of_range:
                     return IngestionOutcome(
+                source_id=source_id,
                         event_id=reading.event_id,
                         device_id=reading.device_id,
                         channel=reading.channel,
@@ -260,6 +272,7 @@ class TelemetryValidator:
         elif channel_spec.value_type == "boolean":
             if not isinstance(reading.value, bool):
                 return IngestionOutcome(
+                source_id=source_id,
                     event_id=reading.event_id,
                     device_id=reading.device_id,
                     channel=reading.channel,
@@ -278,6 +291,7 @@ class TelemetryValidator:
         else:
             if not isinstance(reading.value, str) or reading.value not in (channel_spec.allowed_values or []):
                 return IngestionOutcome(
+                source_id=source_id,
                     event_id=reading.event_id,
                     device_id=reading.device_id,
                     channel=reading.channel,
@@ -301,6 +315,7 @@ class TelemetryValidator:
             quality_flags.insert(0, "valid")
 
         return IngestionOutcome(
+            source_id=source_id,
             event_id=reading.event_id,
             device_id=reading.device_id,
             channel=reading.channel,

@@ -63,19 +63,29 @@ class TestMappingAndPipeline(unittest.TestCase):
             "value": 4.5,
             "unit": "degC",
             "timestamp": "2026-01-01T00:00:00Z",
-            "metadata": {"profile_id": "cold_storage", "transport": "http"},
+            "metadata": {"profile_id": "cold_storage", "facility": "warehouse-a", "zone": "chilled-1"},
         }
-        first = self.validator.validate(base, received_at=rx)
+        first = self.validator.validate(base, received_at=rx, source_id="http_ingest")
         self.assertEqual(first.status, "accepted")
+        self.assertEqual(first.source_id, "http_ingest")
 
-        same_data_diff_meta = {**base, "metadata": {"profile_id": "cold_storage", "transport": "mqtt"}}
-        dup = self.validator.validate(same_data_diff_meta, received_at=rx, existing_fingerprint=first.fingerprint)
+        dup = self.validator.validate(
+            base,
+            received_at=rx,
+            existing_fingerprint=first.fingerprint,
+            source_id="mqtt_ingest",
+        )
         self.assertEqual(dup.status, "duplicate")
+        self.assertEqual(dup.source_id, "mqtt_ingest")
 
         changed_value = {**base, "value": 9.9}
-        conflict = self.validator.validate(changed_value, received_at=rx, existing_fingerprint=first.fingerprint)
-        self.assertEqual(conflict.status, "conflict")
-        self.assertIn("conflicting", conflict.rejection_reason or "")
+        conflict_val = self.validator.validate(changed_value, received_at=rx, existing_fingerprint=first.fingerprint)
+        self.assertEqual(conflict_val.status, "conflict")
+        self.assertIn("conflicting", conflict_val.rejection_reason or "")
+
+        changed_zone = {**base, "metadata": {**base["metadata"], "zone": "frozen-2"}}
+        conflict_meta = self.validator.validate(changed_zone, received_at=rx, existing_fingerprint=first.fingerprint)
+        self.assertEqual(conflict_meta.status, "conflict")
 
     def test_boolean_enum_and_malformed_validation(self) -> None:
         rx = datetime(2026, 1, 1, 0, 0, 2, tzinfo=timezone.utc)

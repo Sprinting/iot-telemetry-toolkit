@@ -99,6 +99,7 @@ class IngestionProcessor:
         source = self._sources.get(source_id) if source_id is not None else None
         if source_id is not None and source is None:
             outcome = IngestionOutcome(
+                source_id=source_id,
                 status="rejected",
                 received_at=rx_time if rx_time.tzinfo else rx_time.replace(tzinfo=timezone.utc),
                 retained=retained,
@@ -123,6 +124,7 @@ class IngestionProcessor:
                     received_at=rx_time,
                     retained=retained,
                     existing_fingerprint=existing_fp,
+                    source_id=source_id,
                 )
                 self._store.record_outcome(outcome)
                 liveness, alerts = self._rules.evaluate_outcome(outcome)
