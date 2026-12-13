@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,12 @@ from telemetry_core.mapping.mapper import PayloadMapper
 from telemetry_core.pipeline.processor import TelemetryValidator
 from telemetry_core.pipeline.units import CompiledUnitConverter
 from telemetry_core.rules.evaluator import RulesEvaluator
+
+
+@dataclass(frozen=True)
+class ProcessResult:
+    outcomes: list[IngestionOutcome] = field(default_factory=list)
+    alerts: list[AlertEvent] = field(default_factory=list)
 
 
 class IngestionProcessor:
@@ -30,7 +37,7 @@ class IngestionProcessor:
         self._lock = threading.Lock()
         self._mapper = PayloadMapper()
 
-        profiles: dict[str, DeviceProfile] = {
+        self._profiles: dict[str, DeviceProfile] = {
             profile_id: catalog.get_profile(profile_id)
             for profile_id in catalog.list_profiles()
         }
@@ -46,9 +53,9 @@ class IngestionProcessor:
             for source_id in catalog.list_sources()
         }
         unit_converter = CompiledUnitConverter(resolved_units)
-        unit_converter.validate_profiles(profiles)
+        unit_converter.validate_profiles(self._profiles)
         self._validator = TelemetryValidator(
-            profiles=profiles,
+            profiles=self._profiles,
             policy=policy,
             unit_converter=unit_converter,
             device_profiles=device_profiles,
@@ -89,13 +96,21 @@ class IngestionProcessor:
     def store(self) -> SqliteTelemetryStore:
         return self._store
 
-    def process(
+    @property
+    def profiles(self) -> dict[str, DeviceProfile]:
+        return dict(self._profiles)
+
+    @property
+    def sources(self) -> dict[str, SourceMappingSpec]:
+        return dict(self._sources)
+
+    def process_with_alerts(
         self,
         raw_payload: Any,
         source_id: str | None = None,
         received_at: datetime | None = None,
         retained: bool = False,
-    ) -> list[IngestionOutcome]:
+    ) -> ProcessResult:
         rx_time = received_at or datetime.now(timezone.utc)
         source = self._sources.get(source_id) if source_id is not None else None
         if source_id is not None and source is None:
@@ -107,10 +122,11 @@ class IngestionProcessor:
                 rejection_reason=f"unknown source_id '{source_id}'",
             )
             self._store.record_outcome(outcome)
-            return [outcome]
+            return ProcessResult(outcomes=[outcome], alerts=[])
 
         mapped_events = self._mapper.map_payload(raw_payload, source=source)
         outcomes: list[IngestionOutcome] = []
+        triggered_alerts: list[AlertEvent] = []
 
         with self._lock:
             for raw_event in mapped_events:
@@ -134,11 +150,26 @@ class IngestionProcessor:
                     self._store.upsert_liveness(liveness, self._rules.stale_alert_ids.get(key))
                 for alert in alerts:
                     self._store.record_alert(alert)
+                    triggered_alerts.append(alert)
                 if self._rules.breach_states:
                     self._store.save_breach_states(self._rules.breach_states)
                 outcomes.append(outcome)
 
-        return outcomes
+        return ProcessResult(outcomes=outcomes, alerts=triggered_alerts)
+
+    def process(
+        self,
+        raw_payload: Any,
+        source_id: str | None = None,
+        received_at: datetime | None = None,
+        retained: bool = False,
+    ) -> list[IngestionOutcome]:
+        return self.process_with_alerts(
+            raw_payload=raw_payload,
+            source_id=source_id,
+            received_at=received_at,
+            retained=retained,
+        ).outcomes
 
     def check_staleness(self, now: datetime | None = None) -> list[AlertEvent]:
         check_time = now or datetime.now(timezone.utc)
@@ -151,25 +182,30 @@ class IngestionProcessor:
                 self._store.record_alert(alert)
             return alerts
 
-    def get_liveness(self, device_id: str | None = None) -> list[ChannelLiveness]:
-        return self._store.query_liveness(device_id=device_id)
-
-    def get_alerts(self, device_id: str | None = None, channel: str | None = None) -> list[AlertEvent]:
-        return self._store.query_alerts(device_id=device_id, channel=channel)
-
-    def close(self) -> None:
-        self._store.close()
-
-    def list_readings(
+    def get_outcomes(
         self,
         device_id: str | None = None,
         channel: str | None = None,
-        limit: int = 100,
+        status: str | None = None,
+        limit: int = 500,
     ) -> list[IngestionOutcome]:
-        return self.store.list_readings(device_id=device_id, channel=channel, limit=limit)
+        return self._store.query_outcomes(
+            device_id=device_id,
+            channel=channel,
+            status=status,
+            limit=limit,
+        )
 
-    def list_device_status(self) -> list[DeviceLivenessRecord]:
-        return self.store.list_device_status()
+    def get_liveness(self, device_id: str | None = None) -> list[ChannelLiveness]:
+        return self._store.query_liveness(device_id=device_id)
 
-    def list_alerts(self, device_id: str | None = None, limit: int = 100) -> list[AlertEvent]:
-        return self.store.list_alerts(device_id=device_id, limit=limit)
+    def get_alerts(
+        self,
+        device_id: str | None = None,
+        channel: str | None = None,
+        limit: int = 500,
+    ) -> list[AlertEvent]:
+        return self._store.query_alerts(device_id=device_id, channel=channel, limit=limit)
+
+    def close(self) -> None:
+        self._store.close()

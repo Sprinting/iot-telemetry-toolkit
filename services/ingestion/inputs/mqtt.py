@@ -6,7 +6,8 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 
-from ingestion.processor import IngestionProcessor
+from ingestion.api.broker import EventBroker
+from ingestion.processor import IngestionProcessor, ProcessResult
 from telemetry_core.config.loader import ConfigCatalog
 from telemetry_core.config.models import SourceMappingSpec
 
@@ -16,6 +17,7 @@ class MqttTelemetrySubscriber:
         self,
         processor: IngestionProcessor,
         catalog: ConfigCatalog,
+        broker: EventBroker | None = None,
         host: str = "localhost",
         port: int = 1883,
         default_topic: str = "telemetry/#",
@@ -25,6 +27,7 @@ class MqttTelemetrySubscriber:
     ) -> None:
         self.processor = processor
         self.catalog = catalog
+        self.broker = broker
         self.host = host
         self.port = port
         self.default_topic = default_topic
@@ -32,10 +35,11 @@ class MqttTelemetrySubscriber:
         self.password = password
         self._client_factory = client_factory or mqtt.Client
         self._client: Any = None
-        self._topic_sources: list[tuple[str, SourceMappingSpec]] = []
-        for source in self.catalog.sources.values():
-            if source.mqtt_topic:
-                self._topic_sources.append((source.mqtt_topic, source))
+        self._topic_sources: list[tuple[str, SourceMappingSpec]] = [
+            (source.mqtt_topic, source)
+            for source in self.catalog.sources.values()
+            if source.mqtt_topic
+        ]
 
     def _resolve_source_id(self, topic: str) -> str | None:
         for pattern, spec in self._topic_sources:
@@ -43,18 +47,24 @@ class MqttTelemetrySubscriber:
                 return spec.id
         return None
 
-    def handle_message(self, topic: str, payload: bytes) -> None:
+    def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> ProcessResult:
         raw_text = payload.decode("utf-8", errors="replace")
         try:
             decoded: Any = json.loads(raw_text)
         except json.JSONDecodeError:
             decoded = raw_text
-        source_id = self._resolve_source_id(topic)
-        self.processor.process(
+        result = self.processor.process_with_alerts(
             raw_payload=decoded,
-            source_id=source_id,
+            source_id=self._resolve_source_id(topic),
             received_at=datetime.now(timezone.utc),
+            retained=retained,
         )
+        if self.broker is not None:
+            for outcome in result.outcomes:
+                self.broker.publish("telemetry", outcome.model_dump(mode="json"))
+            for alert in result.alerts:
+                self.broker.publish("alert", alert.model_dump(mode="json"))
+        return result
 
     def _on_connect(self, client: Any, userdata: Any, flags: Any, rc: Any, properties: Any = None) -> None:
         subscribed: set[str] = set()
@@ -65,7 +75,7 @@ class MqttTelemetrySubscriber:
             client.subscribe(self.default_topic, qos=0)
 
     def _on_message(self, client: Any, userdata: Any, msg: Any) -> None:
-        self.handle_message(topic=msg.topic, payload=msg.payload)
+        self.handle_message(topic=msg.topic, payload=msg.payload, retained=bool(getattr(msg, "retain", False)))
 
     def start(self) -> None:
         client = self._client_factory()
