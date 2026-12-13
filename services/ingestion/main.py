@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from contextlib import asynccontextmanager
 from fastapi import Body, FastAPI, Query, status
+from ingestion.inputs.mqtt import MqttTelemetrySubscriber
 
 from ingestion.api.schemas import (
     AlertsResponse,
@@ -39,7 +41,30 @@ def create_app(
         fleet_id=resolved_fleet,
     )
 
-    app = FastAPI(title="IoT Telemetry Ingestion Service")
+    mqtt_host = os.getenv("TELEMETRY_MQTT_HOST")
+    subscriber: MqttTelemetrySubscriber | None = None
+    if mqtt_host:
+        subscriber = MqttTelemetrySubscriber(
+            processor=processor,
+            catalog=catalog,
+            host=mqtt_host,
+            port=int(os.getenv("TELEMETRY_MQTT_PORT", "1883")),
+            default_topic=os.getenv("TELEMETRY_MQTT_TOPIC", "telemetry/#"),
+            username=os.getenv("TELEMETRY_MQTT_USERNAME"),
+            password=os.getenv("TELEMETRY_MQTT_PASSWORD"),
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if subscriber is not None:
+            subscriber.start()
+        try:
+            yield
+        finally:
+            if subscriber is not None:
+                subscriber.stop()
+
+    app = FastAPI(title="IoT Telemetry Ingestion Service", lifespan=lifespan)
     app.state.processor = processor
     app.state.catalog = catalog
     app.state.store = store

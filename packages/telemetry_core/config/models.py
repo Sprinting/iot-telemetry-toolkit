@@ -177,6 +177,8 @@ class SourceMappingSpec(BaseModel):
     version: str = Field(min_length=1)
     source_id: str = Field(min_length=1)
     transport: Literal["http", "mqtt", "replay"] = "http"
+    mqtt_topic: str | None = Field(default=None, min_length=1)
+    qos: Literal[0, 1, 2] = 1
     profile_id: str | None = Field(default=None, min_length=1)
     device_id_path: str = Field(min_length=1)
     timestamp_path: str = Field(min_length=1)

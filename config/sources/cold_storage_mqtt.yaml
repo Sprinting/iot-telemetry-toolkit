@@ -1,0 +1,18 @@
+version: "1.0"
+source_id: cold_storage_mqtt
+transport: mqtt
+mqtt_topic: "vendors/cold_storage/+/telemetry"
+qos: 1
+profile_id: cold_storage
+device_id_path: device.id
+timestamp_path: sent_at
+event_id_path: message_id
+metadata_paths:
+  firmware: device.fw
+channels:
+  - channel: temperature
+    value_path: metrics.temp_f
+    unit: degF
+  - channel: humidity
+    value_path: metrics.rh
+    unit_path: metrics.rh_unit
