@@ -7,7 +7,9 @@ from pathlib import Path
 from telemetry_core.config.loader import ConfigCatalog
 from telemetry_core.mapping.mapper import PayloadMapper
 from telemetry_core.pipeline.processor import TelemetryValidator
-from telemetry_core.pipeline.units import CompiledUnitConverter
+from pydantic import ValidationError
+from telemetry_core.config.models import ChannelSpec, DeviceProfile, SignalSpec, UnitConversionRule, UnitRegistryConfig
+from telemetry_core.pipeline.units import CompiledUnitConverter, UnitConversionError
 
 CONFIG_ROOT = Path(__file__).resolve().parents[2] / "config"
 
@@ -146,6 +148,47 @@ class TestMappingAndPipeline(unittest.TestCase):
         self.assertEqual(bad_type.status, "rejected")
         self.assertIn("numeric", bad_type.rejection_reason or "")
 
+
+    def test_canonical_unit_allowlist_and_aliases(self) -> None:
+        rx = datetime(2026, 1, 1, 0, 0, 2, tzinfo=timezone.utc)
+        alias_outcome = self.validator.validate(
+            {
+                "event_id": "alias-1",
+                "device_id": "cold-unit-01",
+                "channel": "temperature",
+                "value": 6.0,
+                "unit": "°C",
+                "timestamp": "2026-01-01T00:00:00Z",
+                "metadata": {"profile_id": "cold_storage"},
+            },
+            received_at=rx,
+        )
+        self.assertEqual(alias_outcome.status, "accepted")
+        self.assertEqual(alias_outcome.normalized_value, 6.0)
+        self.assertEqual(alias_outcome.normalized_unit, "degC")
+        self.assertIn("unit_converted", alias_outcome.quality_flags)
+
+        bad_profile = DeviceProfile(
+            version="1.0",
+            profile_id="custom_sensor",
+            channels=[
+                ChannelSpec(
+                    name="temp",
+                    unit="deg Kartik",
+                    sampling_interval_seconds=5.0,
+                    signal=SignalSpec(kind="constant", params={"baseline": 4.0}),
+                )
+            ],
+        )
+        with self.assertRaises(UnitConversionError):
+            self.units.validate_profiles({"custom_sensor": bad_profile})
+
+        with self.assertRaises(ValidationError):
+            UnitRegistryConfig(
+                version="1.0",
+                canonical_units=["degC"],
+                conversions=[UnitConversionRule(from_unit="deg Kartik", to_unit="degX", scale=1.0)],
+            )
 
 if __name__ == "__main__":
     unittest.main()

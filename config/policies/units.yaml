@@ -1,5 +1,23 @@
 version: "1.0"
+canonical_units:
+  - degC
+  - pct_rh
+  - bar
+  - V
+  - A
+  - W
+  - ppm
+  - Hz
+  - rpm
 conversions:
+  - from_unit: C
+    to_unit: degC
+    scale: 1.0
+    offset: 0.0
+  - from_unit: "°C"
+    to_unit: degC
+    scale: 1.0
+    offset: 0.0
   - from_unit: degF
     to_unit: degC
     scale: 0.5555555555555556

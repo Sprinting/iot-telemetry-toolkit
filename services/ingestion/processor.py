@@ -46,6 +46,7 @@ class IngestionProcessor:
             for source_id in catalog.list_sources()
         }
         unit_converter = CompiledUnitConverter(resolved_units)
+        unit_converter.validate_profiles(profiles)
         self._validator = TelemetryValidator(
             profiles=profiles,
             policy=policy,

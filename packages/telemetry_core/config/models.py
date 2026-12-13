@@ -149,7 +149,21 @@ class UnitConversionRule(BaseModel):
 
 class UnitRegistryConfig(BaseModel):
     version: str = Field(min_length=1)
+    canonical_units: list[str] = Field(default_factory=list)
     conversions: list[UnitConversionRule] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_units(self) -> UnitRegistryConfig:
+        if any(not unit for unit in self.canonical_units):
+            raise ValueError("canonical_units entries must be non-empty")
+        if len(set(self.canonical_units)) != len(self.canonical_units):
+            raise ValueError("canonical_units entries must be unique")
+        if self.canonical_units:
+            allowed = set(self.canonical_units)
+            for rule in self.conversions:
+                if rule.to_unit not in allowed:
+                    raise ValueError(f"conversion target unit '{rule.to_unit}' is not in canonical_units")
+        return self
 
 
 class ChannelExtractionSpec(BaseModel):
