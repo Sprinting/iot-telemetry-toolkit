@@ -1,0 +1,2 @@
+{"offset_seconds": 0.0, "source_id": "cold_storage_vendor", "topic": "vendors/cold_storage/unit-01/telemetry", "payload": {"message_id": "v-msg-1", "sent_at": "2026-01-01T00:00:00Z", "device": {"id": "cold-unit-01", "fw": "2.4.0"}, "metrics": {"temp_f": 41.0, "rh": 52.0, "rh_unit": "%"}}}
+{"offset_seconds": 5.0, "source_id": "cold_storage_vendor", "topic": "vendors/cold_storage/unit-01/telemetry", "payload": {"message_id": "v-msg-2", "sent_at": "2026-01-01T00:00:05Z", "device": {"id": "cold-unit-01", "fw": "2.4.0"}, "metrics": {"temp_f": 39.2, "rh": 54.0, "rh_unit": "%"}}}

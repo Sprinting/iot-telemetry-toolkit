@@ -234,12 +234,40 @@ class PolicySpec(BaseModel):
     staleness: list[StalenessRuleSpec] = Field(default_factory=list)
 
 
-class AssertionSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ExpectedCounts(BaseModel):
+    accepted: int | None = Field(default=None, ge=0)
+    duplicates: int | None = Field(default=None, ge=0)
+    conflicts: int | None = Field(default=None, ge=0)
+    rejected: int | None = Field(default=None, ge=0)
 
+
+class AlertTimingAssertion(BaseModel):
+    rule_id: str = Field(min_length=1)
+    rule_kind: Literal["threshold", "staleness"] | None = None
+    device_id: str | None = None
+    channel: str | None = None
+    state: Literal["active", "recovered"] = "active"
+    min_offset_seconds: float | None = Field(default=None, ge=0.0)
+    max_offset_seconds: float | None = Field(default=None, ge=0.0)
+
+    @model_validator(mode="after")
+    def validate_timing_window(self) -> AlertTimingAssertion:
+        if (
+            self.min_offset_seconds is not None
+            and self.max_offset_seconds is not None
+            and self.min_offset_seconds > self.max_offset_seconds
+        ):
+            raise ValueError("min_offset_seconds must be less than or equal to max_offset_seconds")
+        return self
+
+
+class AssertionSpec(BaseModel):
     version: str = Field(min_length=1)
-    id: str = Field(min_length=1)
-    description: str = ""
-    min_accepted: int = Field(default=0, ge=0)
-    expected_alerts: list[str] = Field(default_factory=list)
-    expected_devices: list[str] = Field(default_factory=list)
+    assertion_id: str = Field(min_length=1)
+    policy_id: str = Field(default="cold_storage_policy", min_length=1)
+    origin_utc: datetime | None = None
+    finalize_offset_seconds: float | None = Field(default=None, ge=0.0)
+    counts: ExpectedCounts = Field(default_factory=ExpectedCounts)
+    required_quality_flags: list[str] = Field(default_factory=list)
+    required_rejection_reasons: list[str] = Field(default_factory=list)
+    expected_alerts: list[AlertTimingAssertion] = Field(default_factory=list)

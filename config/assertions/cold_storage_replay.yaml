@@ -1,8 +1,36 @@
-version: "1"
-id: cold_storage_replay
-description: Basic cold storage replay checks
-min_accepted: 3
+version: "1.0"
+assertion_id: cold_storage_replay
+policy_id: cold_storage_policy
+origin_utc: "2026-01-01T00:00:00Z"
+finalize_offset_seconds: 55.0
+counts:
+  accepted: 5
+  duplicates: 1
+  conflicts: 0
+  rejected: 1
+required_quality_flags:
+  - valid
+required_rejection_reasons:
+  - expected numeric value
 expected_alerts:
-  - threshold_breach
-expected_devices:
-  - cs-01
+  - rule_id: temp_high
+    rule_kind: threshold
+    device_id: cold-unit-01
+    channel: temperature
+    state: active
+    min_offset_seconds: 15.0
+    max_offset_seconds: 25.0
+  - rule_id: temp_high
+    rule_kind: threshold
+    device_id: cold-unit-01
+    channel: temperature
+    state: recovered
+    min_offset_seconds: 25.0
+    max_offset_seconds: 35.0
+  - rule_id: "staleness:temperature"
+    rule_kind: staleness
+    device_id: cold-unit-01
+    channel: temperature
+    state: active
+    min_offset_seconds: 45.0
+    max_offset_seconds: 60.0
