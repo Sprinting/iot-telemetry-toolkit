@@ -123,6 +123,8 @@ def _load_json(raw: str | None) -> Any:
 class SqliteTelemetryStore:
     def __init__(self, db_path: str | Path = ":memory:") -> None:
         self._db_path = str(db_path)
+        if self._db_path != ":memory:" and not self._db_path.startswith("file:"):
+            Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
