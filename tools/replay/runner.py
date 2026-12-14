@@ -63,7 +63,9 @@ class ReplayRunner:
 
         if self._target_url is not None and transport == "http":
             outcomes, alerts = self._run_remote_http(entries, assertion, origin)
-        elif self._mqtt_host is not None and self._target_url is not None and transport == "mqtt":
+        elif self._mqtt_host is not None and transport == "mqtt":
+            if self._target_url is None:
+                raise ValueError("target_url is required when mqtt_host is set")
             outcomes, alerts = self._run_remote_mqtt(entries, assertion, origin)
         else:
             outcomes, alerts = self._run_isolated(entries, assertion, policy_id, transport, origin)
