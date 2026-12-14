@@ -1,0 +1,8 @@
+version: "1"
+id: cold_storage_replay
+description: Basic cold storage replay checks
+min_accepted: 3
+expected_alerts:
+  - threshold_breach
+expected_devices:
+  - cs-01

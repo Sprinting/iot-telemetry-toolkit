@@ -1,0 +1,86 @@
+[
+  {
+    "offset_seconds": 0.0,
+    "payload": {
+      "event_id": "rep-1",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 4.2,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:00Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 1.0,
+    "payload": {
+      "event_id": "rep-1",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 4.2,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:00Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 5.0,
+    "payload": {
+      "event_id": "rep-2",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 10.5,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:05Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 12.0,
+    "payload": {
+      "event_id": "rep-3",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 11.0,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:12Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 21.0,
+    "payload": {
+      "event_id": "rep-4",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 11.4,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:21Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 26.0,
+    "payload": {
+      "event_id": "rep-bad",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": "sensor_err",
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:26Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  },
+  {
+    "offset_seconds": 30.0,
+    "payload": {
+      "event_id": "rep-5",
+      "device_id": "cold-unit-01",
+      "channel": "temperature",
+      "value": 4.0,
+      "unit": "degC",
+      "timestamp": "2026-01-01T00:00:30Z",
+      "metadata": {"profile_id": "cold_storage"}
+    }
+  }
+]

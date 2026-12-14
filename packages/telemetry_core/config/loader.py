@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from telemetry_core.config.models import (
+    AssertionSpec,
     DeviceProfile,
     FleetSpec,
     PolicySpec,
@@ -80,6 +81,10 @@ def load_unit_registry(path: Path) -> UnitRegistryConfig:
     return _load_model(path, UnitRegistryConfig)
 
 
+def load_assertion_spec(path: Path) -> AssertionSpec:
+    return _load_model(path, AssertionSpec)
+
+
 class ConfigCatalog(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -124,6 +129,9 @@ class ConfigCatalog(BaseModel):
     def get_unit_registry(self, registry_id: str = "units") -> UnitRegistryConfig:
         return load_unit_registry(self._resolve_file("policies", registry_id))
 
+    def get_assertion(self, assertion_id: str) -> AssertionSpec:
+        return load_assertion_spec(self._resolve_file("assertions", assertion_id))
+
     def list_profiles(self) -> list[str]:
         return self._list_identifiers("profiles")
 
@@ -138,3 +146,6 @@ class ConfigCatalog(BaseModel):
 
     def list_policies(self) -> list[str]:
         return self._list_identifiers("policies")
+
+    def list_assertions(self) -> list[str]:
+        return self._list_identifiers("assertions")

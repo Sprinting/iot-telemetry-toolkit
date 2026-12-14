@@ -15,5 +15,8 @@ dependencies = [
     "paho-mqtt>=2.1.0",
 ]
 
+[project.scripts]
+telemetry-replay = "replay.cli:main"
+
 [tool.hatch.build.targets.wheel]
-packages = ["packages/telemetry_core", "services/simulator", "services/ingestion"]
+packages = ["packages/telemetry_core", "services/simulator", "services/ingestion", "tools/replay"]

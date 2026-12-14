@@ -232,3 +232,14 @@ class PolicySpec(BaseModel):
     unit_registry_id: str | None = Field(default="units", min_length=1)
     thresholds: list[ThresholdRuleSpec] = Field(default_factory=list)
     staleness: list[StalenessRuleSpec] = Field(default_factory=list)
+
+
+class AssertionSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: str = Field(min_length=1)
+    id: str = Field(min_length=1)
+    description: str = ""
+    min_accepted: int = Field(default=0, ge=0)
+    expected_alerts: list[str] = Field(default_factory=list)
+    expected_devices: list[str] = Field(default_factory=list)

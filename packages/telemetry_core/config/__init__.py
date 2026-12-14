@@ -1,6 +1,7 @@
 from telemetry_core.config.loader import (
     ConfigCatalog,
     ConfigValidationError,
+    load_assertion_spec,
     load_device_profile,
     load_fleet_spec,
     load_policy_spec,
@@ -11,10 +12,13 @@ from telemetry_core.config.loader import (
 )
 from telemetry_core.config.models import (
     AlertSeverity,
+    AlertTimingAssertion,
+    AssertionSpec,
     ChannelExtractionSpec,
     ChannelSpec,
     ChannelValueType,
     DeviceProfile,
+    ExpectedCounts,
     FaultSpec,
     FleetMemberSpec,
     FleetSpec,
@@ -30,12 +34,15 @@ from telemetry_core.config.models import (
 
 __all__ = [
     "AlertSeverity",
+    "AlertTimingAssertion",
+    "AssertionSpec",
     "ChannelExtractionSpec",
     "ChannelSpec",
     "ChannelValueType",
     "ConfigCatalog",
     "ConfigValidationError",
     "DeviceProfile",
+    "ExpectedCounts",
     "FaultSpec",
     "FleetMemberSpec",
     "FleetSpec",
@@ -47,6 +54,7 @@ __all__ = [
     "ThresholdRuleSpec",
     "UnitConversionRule",
     "UnitRegistryConfig",
+    "load_assertion_spec",
     "load_device_profile",
     "load_fleet_spec",
     "load_policy_spec",
