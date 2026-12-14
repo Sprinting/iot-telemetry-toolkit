@@ -121,7 +121,8 @@ class IngestionProcessor:
                 retained=retained,
                 rejection_reason=f"unknown source_id '{source_id}'",
             )
-            self._store.record_outcome(outcome)
+            with self._lock:
+                self._store.record_outcome(outcome)
             return ProcessResult(outcomes=[outcome], alerts=[])
 
         mapped_events = self._mapper.map_payload(raw_payload, source=source)
