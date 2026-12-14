@@ -148,6 +148,29 @@ class TestIngestionApi(unittest.TestCase):
         self.assertTrue(frame.startswith("event: telemetry\ndata: "))
         self.assertTrue(frame.endswith("\n\n"))
 
+    def test_newest_first_ordering_and_cors_headers(self) -> None:
+        client, clock = self._make_client(datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc))
+        with client:
+            for idx in (1, 2):
+                clock.advance(1.0)
+                client.post(
+                    "/v1/telemetry",
+                    json={
+                        "event_id": f"ord-{idx}",
+                        "device_id": "cold-unit-01",
+                        "channel": "temperature",
+                        "value": 4.0 + idx,
+                        "unit": "degC",
+                        "timestamp": f"2026-01-01T00:00:0{idx}Z",
+                        "metadata": {"profile_id": "cold_storage"},
+                    },
+                )
+            asc = client.get("/v1/readings", headers={"Origin": "http://localhost:8080"})
+            self.assertEqual(asc.headers.get("access-control-allow-origin"), "*")
+            self.assertEqual([item["event_id"] for item in asc.json()], ["ord-1", "ord-2"])
+            desc = client.get("/v1/readings", params={"newest_first": "true"})
+            self.assertEqual([item["event_id"] for item in desc.json()], ["ord-2", "ord-1"])
+
     def test_unknown_source_id_rejected_and_persisted(self) -> None:
         import tempfile
         with tempfile.TemporaryDirectory() as tmp_dir:

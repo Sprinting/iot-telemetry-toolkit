@@ -1,37 +1,148 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IoT Telemetry Dashboard</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IoT Telemetry Live Dashboard</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>IoT Telemetry Monitor</h1>
-    <span id="status-pill" class="pill">Polling</span>
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">IT</div>
+        <div>
+          <h1>IoT Telemetry Toolkit</h1>
+          <p class="subtitle">Live ingestion, normalization, liveness, and alert monitor</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="stream-status" class="status-pill status-muted"><span class="status-dot"></span>Connecting...</span>
+        <button id="refresh-btn" class="btn-outline" type="button">Refresh</button>
+      </div>
+    </div>
   </header>
-  <main class="layout">
-    <section class="panel">
-      <h2>Devices</h2>
-      <ul id="device-list"></ul>
+
+  <main class="shell">
+    <section class="kpi-row" aria-label="Telemetry overview">
+      <article class="kpi-card">
+        <span class="kpi-label">Tracked Devices</span>
+        <strong id="kpi-devices" class="kpi-value">0</strong>
+        <span id="kpi-devices-meta" class="kpi-meta">0 live · 0 stale channels</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Accepted Readings</span>
+        <strong id="kpi-accepted" class="kpi-value">0</strong>
+        <span id="kpi-accepted-meta" class="kpi-meta">0 unit-converted</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Anomalies</span>
+        <strong id="kpi-anomalies" class="kpi-value">0</strong>
+        <span id="kpi-anomalies-meta" class="kpi-meta">0 duplicate · 0 rejected</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Alerts</span>
+        <strong id="kpi-alerts" class="kpi-value">0</strong>
+        <span id="kpi-alerts-meta" class="kpi-meta">0 total in history</span>
+      </article>
     </section>
+
     <section class="panel">
-      <h2>Latest Readings</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Device</th>
-            <th>Channel</th>
-            <th>Value</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="readings-body"></tbody>
-      </table>
+      <div class="panel-header">
+        <div>
+          <h2>Configured Profiles &amp; Channels</h2>
+        </div>
+        <span id="profile-count" class="count-pill">0 profiles</span>
+      </div>
+      <div id="profiles-grid" class="profiles-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Device &amp; Channel Liveness</h2>
+        </div>
+        <span id="device-count" class="count-pill">0 devices</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Device</th>
+              <th>Channel</th>
+              <th>Status</th>
+              <th>Last Event Time</th>
+              <th>Last Receipt</th>
+              <th>Last Valid Reading</th>
+            </tr>
+          </thead>
+          <tbody id="liveness-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header panel-header-toolbar">
+        <div>
+          <h2>Live Telemetry Readings</h2>
+        </div>
+        <div class="filter-bar">
+          <input id="filter-device" class="control" type="text" placeholder="Filter device_id">
+          <input id="filter-channel" class="control" type="text" placeholder="Filter channel">
+          <select id="filter-status" class="control control-select">
+            <option value="">All statuses</option>
+            <option value="accepted">accepted</option>
+            <option value="duplicate">duplicate</option>
+            <option value="conflict">conflict</option>
+            <option value="rejected">rejected</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Received</th>
+              <th>Device</th>
+              <th>Channel</th>
+              <th>Status</th>
+              <th>Original</th>
+              <th>Normalized</th>
+              <th>Quality Flags</th>
+              <th>Rejection Reason</th>
+            </tr>
+          </thead>
+          <tbody id="readings-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Alert History</h2>
+        </div>
+        <span id="alert-count" class="count-pill">0 alerts</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Triggered</th>
+              <th>Rule</th>
+              <th>Kind</th>
+              <th>Device / Channel</th>
+              <th>Severity</th>
+              <th>State</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-body"></tbody>
+        </table>
+      </div>
     </section>
   </main>
+
   <script src="app.js"></script>
 </body>
 </html>
