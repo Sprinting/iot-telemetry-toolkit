@@ -1,45 +1,54 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field, model_validator
 
-from telemetry_core.contracts.outcomes import AlertEvent, DeviceLivenessRecord, IngestionOutcome
+from telemetry_core.config.models import ChannelValueType
+from telemetry_core.contracts.outcomes import AlertEvent, ChannelLiveness, IngestionOutcome
 
 
 class IngestResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    accepted: int = Field(ge=0)
+    accepted: int
+    duplicates: int
+    conflicts: int
+    rejected: int
     outcomes: list[IngestionOutcome]
+    alerts: list[AlertEvent] = Field(default_factory=list)
 
 
-class HealthResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    status: str
-    policy_id: str
-    fleet_id: str | None = None
-    devices_tracked: int = Field(ge=0)
+class DeviceStatusResponse(BaseModel):
+    device_id: str
+    channels: list[ChannelLiveness]
 
 
-class ReadingsResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    count: int = Field(ge=0)
-    items: list[IngestionOutcome]
-
-
-class DevicesResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    count: int = Field(ge=0)
-    items: list[DeviceLivenessRecord]
+class ChannelMetadata(BaseModel):
+    name: str
+    value_type: ChannelValueType
+    unit: str | None = None
+    valid_min: float | None = None
+    valid_max: float | None = None
+    allowed_values: list[str] | None = None
 
 
-class AlertsResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ProfileMetadataResponse(BaseModel):
+    profile_id: str
+    version: str
+    channels: list[ChannelMetadata]
 
-    count: int = Field(ge=0)
-    items: list[AlertEvent]
+
+class ClockUpdateRequest(BaseModel):
+    now: datetime | None = None
+    advance_seconds: float | None = Field(default=None, ge=0.0)
+    run_staleness_check: bool = True
+
+    @model_validator(mode="after")
+    def validate_clock_update(self) -> ClockUpdateRequest:
+        if self.now is not None and self.advance_seconds is not None:
+            raise ValueError("provide either now or advance_seconds, not both")
+        return self
+
+
+class ClockUpdateResponse(BaseModel):
+    now: datetime
+    alerts: list[AlertEvent] = Field(default_factory=list)
