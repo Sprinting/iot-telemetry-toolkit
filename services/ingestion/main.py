@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from ingestion.api.broker import EventBroker
 from ingestion.api.routes import create_api_router
@@ -119,6 +120,14 @@ def create_app(
                 active_processor.close()
 
     app = FastAPI(title="IoT Telemetry Ingestion", version="0.1.0", lifespan=lifespan)
+    cors_raw = os.environ.get("TELEMETRY_CORS_ORIGINS", "*")
+    cors_origins = [origin.strip() for origin in cors_raw.split(",") if origin.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins or ["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.state.processor = active_processor
     app.state.broker = active_broker
     app.state.clock = active_clock

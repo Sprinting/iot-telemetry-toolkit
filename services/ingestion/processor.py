@@ -189,12 +189,14 @@ class IngestionProcessor:
         channel: str | None = None,
         status: str | None = None,
         limit: int = 500,
+        newest_first: bool = False,
     ) -> list[IngestionOutcome]:
         return self._store.query_outcomes(
             device_id=device_id,
             channel=channel,
             status=status,
             limit=limit,
+            newest_first=newest_first,
         )
 
     def get_liveness(self, device_id: str | None = None) -> list[ChannelLiveness]:
@@ -205,8 +207,14 @@ class IngestionProcessor:
         device_id: str | None = None,
         channel: str | None = None,
         limit: int = 500,
+        newest_first: bool = False,
     ) -> list[AlertEvent]:
-        return self._store.query_alerts(device_id=device_id, channel=channel, limit=limit)
+        return self._store.query_alerts(
+            device_id=device_id,
+            channel=channel,
+            limit=limit,
+            newest_first=newest_first,
+        )
 
     def close(self) -> None:
         self._store.close()

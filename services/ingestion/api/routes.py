@@ -59,12 +59,14 @@ def create_api_router(
         channel: str | None = Query(default=None),
         status: str | None = Query(default=None),
         limit: int = Query(default=500, ge=1, le=5000),
+        newest_first: bool = Query(default=False),
     ) -> list[IngestionOutcome]:
         return processor.get_outcomes(
             device_id=device_id,
             channel=channel,
             status=status,
             limit=limit,
+            newest_first=newest_first,
         )
 
     @router.get("/v1/devices", response_model=list[DeviceStatusResponse])
@@ -84,8 +86,14 @@ def create_api_router(
         device_id: str | None = Query(default=None),
         channel: str | None = Query(default=None),
         limit: int = Query(default=500, ge=1, le=5000),
+        newest_first: bool = Query(default=False),
     ) -> list[AlertEvent]:
-        return processor.get_alerts(device_id=device_id, channel=channel, limit=limit)
+        return processor.get_alerts(
+            device_id=device_id,
+            channel=channel,
+            limit=limit,
+            newest_first=newest_first,
+        )
 
     @router.get("/v1/stream")
     async def stream_events(

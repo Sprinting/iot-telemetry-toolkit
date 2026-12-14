@@ -327,6 +327,7 @@ class SqliteTelemetryStore:
         channel: str | None = None,
         status: str | None = None,
         limit: int = 500,
+        newest_first: bool = False,
     ) -> list[IngestionOutcome]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -340,7 +341,8 @@ class SqliteTelemetryStore:
             clauses.append("status = ?")
             params.append(status)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        sql = f"SELECT * FROM telemetry_events {where} ORDER BY id ASC LIMIT ?"
+        direction = "DESC" if newest_first else "ASC"
+        sql = f"SELECT * FROM telemetry_events {where} ORDER BY id {direction} LIMIT ?"
         params.append(limit)
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
@@ -393,6 +395,7 @@ class SqliteTelemetryStore:
         device_id: str | None = None,
         channel: str | None = None,
         limit: int = 500,
+        newest_first: bool = False,
     ) -> list[AlertEvent]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -403,7 +406,8 @@ class SqliteTelemetryStore:
             clauses.append("channel = ?")
             params.append(channel)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        sql = f"SELECT * FROM alerts {where} ORDER BY id ASC LIMIT ?"
+        direction = "DESC" if newest_first else "ASC"
+        sql = f"SELECT * FROM alerts {where} ORDER BY id {direction} LIMIT ?"
         params.append(limit)
         with self._lock:
             rows = self._conn.execute(sql, params).fetchall()
