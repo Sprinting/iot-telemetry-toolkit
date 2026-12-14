@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Telemetry Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>IoT Telemetry Monitor</h1>
+    <span id="status-pill" class="pill">Polling</span>
+  </header>
+  <main class="layout">
+    <section class="panel">
+      <h2>Devices</h2>
+      <ul id="device-list"></ul>
+    </section>
+    <section class="panel">
+      <h2>Latest Readings</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Device</th>
+            <th>Channel</th>
+            <th>Value</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="readings-body"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
