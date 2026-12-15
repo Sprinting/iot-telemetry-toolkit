@@ -1,0 +1,15 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Compose Stack",
+      "type": "shell",
+      "command": "docker compose up --build"
+    },
+    {
+      "label": "Run All Tests",
+      "type": "shell",
+      "command": "PYTHONPATH=packages:services:tools python3 -m unittest discover -s tests -v"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+version: "1.0"
+fleet_id: mixed_warehouse
+members:
+  - profile_id: cold_storage
+    device_prefix: cold-unit
+    count: 2
+    metadata:
+      facility: warehouse-a
+      zone: chilled-1
+  - profile_id: door_and_hvac
+    device_prefix: hvac-unit
+    count: 1
+    metadata:
+      facility: warehouse-a
+      zone: bay-1

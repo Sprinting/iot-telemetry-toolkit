@@ -1,0 +1,43 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Simulator Service",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["simulator.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/packages:${workspaceFolder}/services"
+      }
+    },
+    {
+      "name": "Debug Ingestion Service",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["ingestion.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001", "--reload"],
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/packages:${workspaceFolder}/services",
+        "TELEMETRY_DB_PATH": "${workspaceFolder}/telemetry.db"
+      }
+    },
+    {
+      "name": "Debug Replay CLI",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "replay.cli",
+      "args": [
+        "--fixture",
+        "fixtures/sample_telemetry.json",
+        "--assertion",
+        "cold_storage_replay",
+        "--transport",
+        "http"
+      ],
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/packages:${workspaceFolder}/services:${workspaceFolder}/tools"
+      }
+    }
+  ]
+}

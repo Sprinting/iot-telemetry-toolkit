@@ -1,4 +1,44 @@
 services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -t healthcheck -m ok || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      TELEMETRY_CONFIG_ROOT: /app/config
+      TELEMETRY_POLICY_ID: cold_storage_policy
+      TELEMETRY_FLEET_ID: mixed_warehouse
+      TELEMETRY_DB_PATH: /data/telemetry.db
+      TELEMETRY_MQTT_HOST: mosquitto
+      TELEMETRY_MQTT_PORT: "1883"
+      TELEMETRY_MQTT_TOPIC: "telemetry/#"
+      TELEMETRY_STALENESS_INTERVAL_SECONDS: "1.0"
+    volumes:
+      - ./config:/app/config:ro
+      - sqlite_data:/data
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   simulator:
     build:
       context: .
@@ -9,3 +49,22 @@ services:
       TELEMETRY_CONFIG_ROOT: /app/config
     volumes:
       - ./config:/app/config:ro
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      ingestion:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      ingestion:
+        condition: service_healthy
+
+volumes:
+  sqlite_data:
+  mosquitto_data:

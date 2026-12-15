@@ -4,7 +4,8 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY packages ./packages
-COPY services/simulator ./services/simulator
+COPY services ./services
+COPY tools ./tools
 COPY config ./config
 
 RUN pip install --no-cache-dir .
