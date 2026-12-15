@@ -41,9 +41,10 @@ def _match_alert(
     spec: AlertTimingAssertion,
     alerts: list[AlertEvent],
     origin_utc: datetime,
+    used_indices: set[int],
 ) -> tuple[bool, str]:
-    candidates: list[AlertEvent] = []
-    for alert in alerts:
+    candidates: list[tuple[int, AlertEvent]] = []
+    for idx, alert in enumerate(alerts):
         if alert.rule_id != spec.rule_id:
             continue
         if spec.rule_kind is not None and alert.rule_kind != spec.rule_kind:
@@ -54,16 +55,21 @@ def _match_alert(
             continue
         if alert.state != spec.state:
             continue
-        candidates.append(alert)
+        candidates.append((idx, alert))
 
     if not candidates:
         return False, "no matching alert found"
 
-    offsets = [(_alert_event_time(item) - origin_utc).total_seconds() for item in candidates]
-    for offset in offsets:
+    offsets: list[float] = []
+    for idx, item in candidates:
+        offset = (_alert_event_time(item) - origin_utc).total_seconds()
+        offsets.append(offset)
+        if idx in used_indices:
+            continue
         too_early = spec.min_offset_seconds is not None and offset < spec.min_offset_seconds
         too_late = spec.max_offset_seconds is not None and offset > spec.max_offset_seconds
         if not too_early and not too_late:
+            used_indices.add(idx)
             return True, f"matched at offset {round(offset, 2)}s"
     return False, f"matched alert(s) outside window at offsets {[round(v, 2) for v in offsets]}"
 
@@ -126,8 +132,9 @@ def evaluate_assertions(
         if spec.origin_utc is not None
         else datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
     )
+    used_indices: set[int] = set()
     for idx, alert_spec in enumerate(spec.expected_alerts):
-        ok, detail = _match_alert(alert_spec, alerts, resolved_origin)
+        ok, detail = _match_alert(alert_spec, alerts, resolved_origin, used_indices)
         window = f"[{alert_spec.min_offset_seconds}, {alert_spec.max_offset_seconds}]s"
         checks.append(
             AssertionCheck(
@@ -135,6 +142,21 @@ def evaluate_assertions(
                 passed=ok,
                 expected=f"{alert_spec.rule_id} ({alert_spec.state}) within {window}",
                 actual=detail,
+            )
+        )
+
+    if not spec.allow_unexpected_alerts:
+        unexpected = [
+            f"{alert.rule_id}:{alert.state}@{alert.device_id}"
+            for idx, alert in enumerate(alerts)
+            if idx not in used_indices
+        ]
+        checks.append(
+            AssertionCheck(
+                name="alerts.unexpected",
+                passed=len(unexpected) == 0,
+                expected="0 unexpected alerts",
+                actual="none" if not unexpected else ", ".join(unexpected),
             )
         )
 

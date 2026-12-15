@@ -172,5 +172,53 @@ class TestRulesAndIngestor(unittest.TestCase):
         processor.close()
 
 
+
+    def test_out_of_order_normal_reading_does_not_reset_active_breach(self) -> None:
+        processor = IngestionProcessor.from_catalog(
+            config_root=CONFIG_ROOT,
+            policy_id="cold_storage_policy",
+            fleet_id="cold_storage_pilot",
+        )
+        try:
+            t0 = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+            r1 = processor.process_with_alerts(
+                {
+                    "event_id": "ooo-1",
+                    "device_id": "cold-01",
+                    "channel": "temperature",
+                    "value": 9.5,
+                    "unit": "C",
+                    "timestamp": (t0 + timedelta(seconds=10)).isoformat(),
+                },
+                received_at=t0 + timedelta(seconds=10),
+            )
+            self.assertEqual(len(r1.alerts), 0)
+            r2 = processor.process_with_alerts(
+                {
+                    "event_id": "ooo-delayed-normal",
+                    "device_id": "cold-01",
+                    "channel": "temperature",
+                    "value": 3.0,
+                    "unit": "C",
+                    "timestamp": t0.isoformat(),
+                },
+                received_at=t0 + timedelta(seconds=20),
+            )
+            self.assertEqual(len(r2.alerts), 0)
+            r3 = processor.process_with_alerts(
+                {
+                    "event_id": "ooo-2",
+                    "device_id": "cold-01",
+                    "channel": "temperature",
+                    "value": 9.8,
+                    "unit": "C",
+                    "timestamp": (t0 + timedelta(seconds=45)).isoformat(),
+                },
+                received_at=t0 + timedelta(seconds=45),
+            )
+            self.assertTrue(any(a.state == "active" and a.rule_id == "temp_high" for a in r3.alerts))
+        finally:
+            processor.close()
+
 if __name__ == "__main__":
     unittest.main()

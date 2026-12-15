@@ -38,6 +38,7 @@ class BreachState:
     breach_started_at: datetime | None = None
     active_alert_id: str | None = None
     active_triggered_at: datetime | None = None
+    last_evaluated_event_time: datetime | None = None
 
 
 class RulesEvaluator:
@@ -135,6 +136,9 @@ class RulesEvaluator:
 
             key = (rule.rule_id, outcome.device_id, outcome.channel)
             state = self.breach_states.setdefault(key, BreachState())
+            if state.last_evaluated_event_time is not None and event_time < state.last_evaluated_event_time:
+                continue
+            state.last_evaluated_event_time = event_time
             if _is_breached(rule, outcome.normalized_value):
                 if state.breach_started_at is None:
                     state.breach_started_at = event_time

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -146,10 +147,11 @@ class ReplayRunner:
         with httpx.Client(base_url=self._target_url, timeout=10.0) as client:
             for entry in entries:
                 target = origin + timedelta(seconds=entry.offset_seconds)
-                client.post(
+                clock_resp = client.post(
                     "/v1/admin/clock",
                     json={"now": target.isoformat(), "run_staleness_check": False},
                 )
+                clock_resp.raise_for_status()
                 params = {"source_id": entry.source_id} if entry.source_id else None
                 resp = client.post("/v1/telemetry", json=entry.payload, params=params)
                 resp.raise_for_status()
@@ -185,24 +187,23 @@ class ReplayRunner:
             with httpx.Client(base_url=self._target_url, timeout=10.0) as http_client:
                 for entry in entries:
                     target = origin + timedelta(seconds=entry.offset_seconds)
-                    http_client.post(
+                    clock_resp = http_client.post(
                         "/v1/admin/clock",
                         json={"now": target.isoformat(), "run_staleness_check": False},
                     )
+                    clock_resp.raise_for_status()
                     topic = entry.topic or "telemetry/replay/default"
                     raw = entry.payload if isinstance(entry.payload, str) else json.dumps(entry.payload)
                     info = mqtt_client.publish(topic, payload=raw, qos=1, retain=entry.retain)
                     info.wait_for_publish(timeout=5.0)
                 if assertion.finalize_offset_seconds is not None:
                     target = origin + timedelta(seconds=assertion.finalize_offset_seconds)
-                    http_client.post(
+                    finalize_resp = http_client.post(
                         "/v1/admin/clock",
                         json={"now": target.isoformat(), "run_staleness_check": True},
                     )
-                outcomes = [
-                    IngestionOutcome.model_validate(item)
-                    for item in http_client.get("/v1/readings", params={"limit": 5000}).json()
-                ]
+                    finalize_resp.raise_for_status()
+                outcomes = self._poll_remote_outcomes(http_client, expected_min=len(entries))
                 alerts = [
                     AlertEvent.model_validate(item)
                     for item in http_client.get("/v1/alerts", params={"limit": 5000}).json()
@@ -211,3 +212,20 @@ class ReplayRunner:
         finally:
             mqtt_client.loop_stop()
             mqtt_client.disconnect()
+
+    def _poll_remote_outcomes(
+        self,
+        http_client: httpx.Client,
+        expected_min: int,
+        timeout_seconds: float = 3.0,
+        poll_interval: float = 0.05,
+    ) -> list[IngestionOutcome]:
+        deadline = time.monotonic() + timeout_seconds
+        outcomes: list[IngestionOutcome] = []
+        while True:
+            resp = http_client.get("/v1/readings", params={"limit": 5000})
+            resp.raise_for_status()
+            outcomes = [IngestionOutcome.model_validate(item) for item in resp.json()]
+            if len(outcomes) >= expected_min or time.monotonic() >= deadline:
+                return outcomes
+            time.sleep(poll_interval)

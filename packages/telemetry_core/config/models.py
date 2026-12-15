@@ -271,3 +271,4 @@ class AssertionSpec(BaseModel):
     required_quality_flags: list[str] = Field(default_factory=list)
     required_rejection_reasons: list[str] = Field(default_factory=list)
     expected_alerts: list[AlertTimingAssertion] = Field(default_factory=list)
+    allow_unexpected_alerts: bool = False

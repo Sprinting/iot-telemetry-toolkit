@@ -104,3 +104,63 @@ class TestReplayCli(unittest.TestCase):
         runner = ReplayRunner(config_root=Path("config"), mqtt_host="localhost")
         with self.assertRaises(ValueError):
             runner.run(entries=entries, assertion=assertion, transport="mqtt")
+
+    def test_unexpected_alert_fails_unless_allowed(self) -> None:
+        from datetime import datetime, timezone
+        from replay.assertions.evaluator import evaluate_assertions
+        from telemetry_core.config.models import AssertionSpec
+        from telemetry_core.contracts.outcomes import AlertEvent
+
+        alert = AlertEvent(
+            alert_id="a1",
+            rule_id="temp_high",
+            rule_kind="threshold",
+            device_id="cold-01",
+            channel="temperature",
+            state="active",
+            severity="critical",
+            triggered_at=datetime(2026, 1, 1, 0, 1, 0, tzinfo=timezone.utc),
+            value=12.0,
+            message="breach",
+        )
+        strict_spec = AssertionSpec(
+            version="1",
+            assertion_id="no_alerts",
+            policy_id="cold_storage_policy",
+            expected_alerts=[],
+        )
+        strict_report = evaluate_assertions(strict_spec, outcomes=[], alerts=[alert], transport="http")
+        self.assertFalse(strict_report.passed)
+
+        lenient_spec = AssertionSpec(
+            version="1",
+            assertion_id="allow_extra",
+            policy_id="cold_storage_policy",
+            expected_alerts=[],
+            allow_unexpected_alerts=True,
+        )
+        lenient_report = evaluate_assertions(lenient_spec, outcomes=[], alerts=[alert], transport="http")
+        self.assertTrue(lenient_report.passed)
+
+    def test_remote_poll_waits_for_expected_outcomes(self) -> None:
+        from unittest.mock import MagicMock
+
+        runner = ReplayRunner(config_root=CONFIG_ROOT, target_url="http://localhost:8001")
+        empty_resp = MagicMock()
+        empty_resp.json.return_value = []
+        ready_resp = MagicMock()
+        ready_resp.json.return_value = [
+            {
+                "status": "accepted",
+                "device_id": "cold-01",
+                "channel": "temperature",
+                "original_value": 4.0,
+                "normalized_value": 4.0,
+                "received_at": "2026-01-01T00:00:00+00:00",
+            }
+        ]
+        client = MagicMock()
+        client.get.side_effect = [empty_resp, ready_resp]
+        items = runner._poll_remote_outcomes(client, expected_min=1, timeout_seconds=1.0, poll_interval=0.01)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(client.get.call_count, 2)
