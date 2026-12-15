@@ -92,3 +92,50 @@ class TestDefinitionOfDone(unittest.TestCase):
                 self.assertEqual(resp.json()["accepted"], 1)
                 self.assertEqual(resp.json()["outcomes"][0]["normalized_value"], 230.0)
                 self.assertEqual(resp.json()["outcomes"][0]["normalized_unit"], "V")
+
+    def test_seeded_simulator_runs_produce_identical_flags_and_alerts(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from ingestion.processor import IngestionProcessor
+        from simulator.engine.simulator import SimulationEngine
+
+        catalog = ConfigCatalog(config_root=Path("config"))
+        origin = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+
+        def run_once(db_path: Path) -> tuple[list[tuple[str | None, str | None, str, tuple[str, ...]]], list[tuple[str, str, str]]]:
+            engine = SimulationEngine(catalog=catalog)
+            processor = IngestionProcessor.from_catalog(
+                config_root=Path("config"),
+                policy_id="cold_storage_policy",
+                db_path=db_path,
+                fleet_id="cold_storage_pilot",
+            )
+            try:
+                all_outcomes = []
+                all_alerts = []
+                for emitted in engine.stream_by_id(
+                    fleet_id="cold_storage_pilot",
+                    scenario_id="cold_storage_excursion",
+                    run_id="e2e-seeded",
+                    origin_utc=origin,
+                ):
+                    rx = origin + timedelta(seconds=emitted.emit_at_seconds)
+                    res = processor.process_with_alerts(
+                        raw_payload=emitted.payload,
+                        received_at=rx,
+                    )
+                    all_outcomes.extend(res.outcomes)
+                    all_alerts.extend(res.alerts)
+                flags = [
+                    (o.device_id, o.channel, o.status, tuple(o.quality_flags))
+                    for o in all_outcomes
+                ]
+                alerts = [(a.rule_id, a.device_id, a.state) for a in all_alerts]
+                return flags, alerts
+            finally:
+                processor.close()
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            r1 = run_once(Path(tmp_dir) / "run1.db")
+            r2 = run_once(Path(tmp_dir) / "run2.db")
+            self.assertEqual(r1, r2)
+            self.assertGreater(len(r1[0]), 0)
